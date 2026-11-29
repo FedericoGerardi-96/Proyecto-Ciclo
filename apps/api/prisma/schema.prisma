@@ -1,0 +1,110 @@
+// Esquema de Ciclo. Ver docs/adr/002 (Prisma), 004 (aislamiento) y 005 (UUIDv7).
+//
+// Reglas:
+// - Tablas y columnas en snake_case (@@map / @map); modelos en PascalCase.
+// - Toda tabla de negocio lleva tenant_id, UNIQUE (tenant_id, id) y FK compuestas.
+// - Invariantes que Prisma no expresa (CHECK, FK compuestas, RLS) se agregan en
+//   SQL dentro de la migración correspondiente.
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum TenantStatus {
+  ACTIVE
+  SUSPENDED
+
+  @@map("tenant_status")
+}
+
+enum MembershipRole {
+  OWNER
+  COORDINATOR
+  TECHNICIAN
+
+  @@map("membership_role")
+}
+
+enum MembershipStatus {
+  INVITED
+  ACTIVE
+  DISABLED
+
+  @@map("membership_status")
+}
+
+/// Persona que puede iniciar sesión. Un usuario puede pertenecer a varias empresas.
+model User {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  /// Normalizado en minúsculas (CHECK en la migración).
+  email        String   @unique @db.VarChar(254)
+  /// Hash Argon2id. Nulo mientras la cuenta no tenga contraseña (p. ej. invitación pendiente).
+  passwordHash String?  @map("password_hash") @db.Text
+  displayName  String   @map("display_name") @db.VarChar(120)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  memberships TenantMembership[]
+
+  @@map("users")
+}
+
+/// Empresa cliente de la plataforma (tenant).
+model Tenant {
+  id        String       @id @default(uuid(7)) @db.Uuid
+  name      String       @db.VarChar(120)
+  /// Identificador corto y público, usado en la URL y el header X-Tenant (CHECK de formato en la migración).
+  slug      String       @unique @db.VarChar(40)
+  status    TenantStatus @default(ACTIVE)
+  /// Zona horaria IANA para mostrar fechas locales; los instantes se guardan en UTC.
+  timezone  String       @default("America/Argentina/Buenos_Aires") @db.VarChar(64)
+  createdAt DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  settings    TenantSettings?
+  memberships TenantMembership[]
+
+  @@map("tenants")
+}
+
+/// Identidad visual y datos de contacto (white label). Relación 1:1 con Tenant.
+model TenantSettings {
+  tenantId      String   @id @map("tenant_id") @db.Uuid
+  /// Color en formato #RRGGBB (CHECK en la migración). El contraste se valida en la API.
+  primaryColor  String   @default("#0F766E") @map("primary_color") @db.Char(7)
+  logoObjectKey String?  @map("logo_object_key") @db.VarChar(255)
+  contactEmail  String?  @map("contact_email") @db.VarChar(254)
+  contactPhone  String?  @map("contact_phone") @db.VarChar(40)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@map("tenant_settings")
+}
+
+/// Pertenencia de un usuario a una empresa, con su rol.
+model TenantMembership {
+  id        String           @id @default(uuid(7)) @db.Uuid
+  tenantId  String           @map("tenant_id") @db.Uuid
+  userId    String           @map("user_id") @db.Uuid
+  role      MembershipRole
+  status    MembershipStatus @default(ACTIVE)
+  createdAt DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, userId])
+  /// Destino de FK compuestas (p. ej. técnico asignado a una visita del mismo tenant).
+  @@unique([tenantId, id])
+  @@index([userId])
+  @@map("tenant_memberships")
+}

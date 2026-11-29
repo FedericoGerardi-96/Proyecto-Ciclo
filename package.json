@@ -1,0 +1,20 @@
+{
+  "name": "ciclo",
+  "private": true,
+  "description": "Ciclo — SaaS multi-tenant para empresas de servicio técnico (monorepo)",
+  "packageManager": "pnpm@11.2.2",
+  "engines": {
+    "node": "^24.15.0"
+  },
+  "scripts": {
+    "dev:api": "pnpm --filter @ciclo/api start:dev",
+    "dev:web": "pnpm --filter @ciclo/web start",
+    "db:up": "docker compose up -d postgres",
+    "db:down": "docker compose down",
+    "db:migrate": "pnpm --filter @ciclo/api db:migrate",
+    "lint": "pnpm -r --if-present lint",
+    "test": "pnpm -r --if-present test",
+    "build": "pnpm -r --if-present build",
+    "typecheck": "pnpm -r --if-present typecheck"
+  }
+}

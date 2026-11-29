@@ -1,0 +1,21 @@
+# Entorno local de desarrollo. Credenciales solo para uso local; nunca reutilizarlas.
+services:
+  postgres:
+    image: postgres:18-alpine
+    container_name: ciclo-postgres
+    environment:
+      POSTGRES_USER: ciclo
+      POSTGRES_PASSWORD: ciclo_dev
+      POSTGRES_DB: ciclo
+    ports:
+      - '127.0.0.1:5432:5432'
+    volumes:
+      - ciclo-pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ciclo -d ciclo']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  ciclo-pgdata:

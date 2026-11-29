@@ -1,0 +1,17 @@
+packages:
+  - apps/*
+
+# pnpm no ejecuta scripts de instalación de dependencias salvo que se permitan
+# explícitamente acá (protección contra supply-chain). Revisar antes de habilitar uno nuevo.
+allowBuilds:
+  # Prisma: descarga el motor de migraciones (schema engine).
+  '@prisma/engines': true
+  prisma: true
+  # Telemetría de uso de paquetes: no la necesitamos.
+  '@scarf/scarf': false
+  # Binarios precompilados o mensajes de donación: no requieren script.
+  '@parcel/watcher': false
+  '@nestjs/core': false
+  esbuild: false
+  lmdb: false
+  msgpackr-extract: false

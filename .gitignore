@@ -1,0 +1,24 @@
+# Dependencias y builds
+node_modules/
+dist/
+coverage/
+.angular/
+*.tsbuildinfo
+
+# Cliente Prisma generado
+apps/api/src/generated/
+
+# Entorno y secretos (solo se versionan los .env.example)
+.env
+.env.*
+!.env.example
+
+# Logs y SO
+*.log
+.DS_Store
+Thumbs.db
+
+# Editores
+.idea/
+.vscode/*
+!.vscode/extensions.json
