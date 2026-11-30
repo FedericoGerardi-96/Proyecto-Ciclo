@@ -8,6 +8,9 @@ import { AUTH_RATE_LIMIT_KEY } from './modules/auth/auth.decorators.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { SessionAuthGuard } from './modules/auth/session-auth.guard.js';
 import { HealthModule } from './modules/health/health.module.js';
+import { TenancyModule } from './modules/tenancy/tenancy.module.js';
+import { TenantGuard } from './modules/tenancy/tenant.guard.js';
+import { TenantsModule } from './modules/tenants/tenants.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 
 const MINUTE = 60_000;
@@ -36,12 +39,15 @@ const MINUTE = 60_000;
     }),
     HealthModule,
     AuthModule,
+    TenancyModule,
+    TenantsModule,
   ],
   providers: [
-    // Orden de ejecución: origen → rate limit → sesión.
+    // Orden de ejecución: origen → rate limit → sesión → empresa y rol.
     { provide: APP_GUARD, useClass: OriginGuard },
     { provide: APP_GUARD, useClass: ThrottlerGuard },
     { provide: APP_GUARD, useExisting: SessionAuthGuard },
+    { provide: APP_GUARD, useExisting: TenantGuard },
   ],
 })
 export class AppModule {}

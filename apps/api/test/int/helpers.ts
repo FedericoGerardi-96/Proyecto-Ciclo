@@ -4,6 +4,7 @@ import type { Response } from 'supertest';
 import { AppModule } from '../../src/app.module.js';
 import { configureApp } from '../../src/app.setup.js';
 import { AppConfig } from '../../src/config/app-config.service.js';
+import { PasswordService } from '../../src/modules/auth/password.service.js';
 import { PrismaService } from '../../src/prisma/prisma.service.js';
 
 export const SESSION_COOKIE = 'ciclo_session';
@@ -53,7 +54,39 @@ export function cookie(token: string): string {
   return `${SESSION_COOKIE}=${token}`;
 }
 
+/** Contador para generar datos únicos dentro de una corrida. */
 let counter = 0;
+
+export interface MemberSpec {
+  tenantSlug: string;
+  role: 'OWNER' | 'COORDINATOR' | 'TECHNICIAN';
+  status?: 'INVITED' | 'ACTIVE' | 'DISABLED';
+  /** Si se indica, reutiliza ese usuario (persona con membresías en varias empresas). */
+  email?: string;
+}
+
+export const MEMBER_PASSWORD = 'clave-de-miembro-123';
+
+/**
+ * Suma un miembro a una empresa directamente en la base (las invitaciones
+ * todavía no existen). Crea el usuario si el email no está registrado.
+ */
+export async function addMember(ctx: TestApp, spec: MemberSpec): Promise<{ email: string }> {
+  counter += 1;
+  const email = spec.email ?? `miembro${counter}@ejemplo.com`;
+  const passwordHash = await ctx.app.get(PasswordService).hash(MEMBER_PASSWORD);
+  const user = await ctx.prisma.user.upsert({
+    where: { email },
+    create: { email, displayName: `Miembro ${counter}`, passwordHash },
+    update: {},
+  });
+  const tenant = await ctx.prisma.tenant.findUniqueOrThrow({ where: { slug: spec.tenantSlug } });
+  await ctx.prisma.tenantMembership.create({
+    data: { tenantId: tenant.id, userId: user.id, role: spec.role, status: spec.status ?? 'ACTIVE' },
+  });
+  return { email };
+}
+
 /** Datos de registro válidos y únicos por llamada. */
 export function registration(overrides: Partial<Record<string, unknown>> = {}) {
   counter += 1;

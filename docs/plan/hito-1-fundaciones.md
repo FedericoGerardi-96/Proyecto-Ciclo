@@ -32,7 +32,7 @@ Sin `packages/contracts` todavía: el contrato es el OpenAPI de la API. Se crea 
 
 1. ✅ **Armazón**: monorepo, app Nest con configuración validada, prefijo `/api/v1`, errores consistentes con request ID, helmet, CORS por entorno, OpenAPI, health check, Prisma con esquema de identidad/tenancy y migración inicial, Docker Compose. App Angular generada sin lógica.
 2. ✅ **Autenticación** (30/11/2026): registro de empresa (tenant + settings + membresía propietario en una transacción), login/logout, sesión por cookie, rate limiting, protección por `Origin`, guard global deny-by-default, `GET /me`. Suite de integración contra PostgreSQL (`pnpm test:int`, base `ciclo_test`). Pendientes de auth listados en ADR-003 (recuperación de contraseña, verificación de email).
-3. **Contexto de tenant y autorización**: resolución de tenant por `X-Tenant` (slug) + verificación de membresía, guard deny-by-default, decoradores de rol, tests negativos cross-tenant.
+3. ✅ **Contexto de tenant y autorización** (30/11/2026): `TenantGuard` con `X-Tenant` + membresía activa, `@RequireTenant()`, `@Roles()` por empresa, `@CurrentTenant()`. Endpoints `GET /tenants/current`, `PATCH /tenants/current/settings` (propietario; HU-01 con color de texto accesible calculado) y `GET /tenants/current/members` (propietario y coordinador). 21 tests de integración de aislamiento y roles (HU-05). Pendiente: invitaciones de miembros y logo (requiere almacenamiento de archivos).
 4. **RLS como segunda barrera** (ADR-004), con tests usando el mismo rol y pool del runtime.
 5. **Frontend base**: shell, login, selección de empresa, tokens white label con validación de contraste.
 6. **CI**: GitHub Actions con lint, typecheck, tests (con Postgres de servicio) y build.
@@ -53,6 +53,7 @@ Sin `packages/contracts` todavía: el contrato es el OpenAPI de la API. Se crea 
 | Cookies entre dominios en la demo (Cloudflare Pages ↔ Render) | Navegadores bloquean cookies de terceros; la sesión no funcionaría | Servir la API bajo el mismo sitio: dominio propio con subdominios (`app.` / `api.`) o proxy `/api` desde Pages. Decidir antes del deploy (ADR-003). |
 | RLS + pool de conexiones mal configurado | Fuga de datos entre tenants | `set_config(..., true)` dentro de cada transacción, rol sin `BYPASSRLS`, tests alternando tenants en el mismo pool. |
 | Render Free se duerme | Demo lenta en el primer request | Documentarlo; no depender de cron en ese servicio. |
+| `pnpm test:int` aborta a veces en Windows (worker de Vitest, código 0xC0000409, ~10-20 %) | Falsos rojos locales | No es código de la app: la misma suite en Linux (Node 24.22) dio 0/20. Volver a correr; actualizar Node local a la última 24.x; la referencia es CI en Linux (incremento 6). |
 | Alcance grande para una sola persona | Hitos inconclusos | Cerrar cada incremento probado antes de abrir el siguiente. |
 
 ## 6. Decisiones pendientes

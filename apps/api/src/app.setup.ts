@@ -2,6 +2,7 @@ import { VersioningType } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import cookieParser from 'cookie-parser';
+import type { NextFunction, Request, Response } from 'express';
 import helmet from 'helmet';
 import { HttpExceptionFilter } from './common/http-exception.filter.js';
 import { requestIdMiddleware } from './common/request-id.middleware.js';
@@ -24,6 +25,12 @@ export function configureApp(app: NestExpressApplication): void {
 
   app.use(requestIdMiddleware);
   app.use(helmet());
+  // Las respuestas contienen datos privados por usuario y empresa: ningún
+  // navegador ni proxy intermedio debe guardarlas.
+  app.use((_req: Request, res: Response, next: NextFunction) => {
+    res.setHeader('Cache-Control', 'no-store');
+    next();
+  });
   app.disable('x-powered-by');
   app.useBodyParser('json', { limit: '100kb' });
   // Cookies sin firmar: el token de sesión ya es aleatorio y se valida contra la base.

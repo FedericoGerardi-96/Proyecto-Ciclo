@@ -10,9 +10,7 @@ import {
   MinLength,
   NotContains,
 } from 'class-validator';
-
-/** Slug: mismo formato que el CHECK de la base (3 a 40, minúsculas, dígitos y guiones). */
-export const SLUG_PATTERN = /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/;
+import { SLUG_PATTERN } from '../../tenancy/tenant-context.js';
 
 /**
  * Contraseñas según NIST SP 800-63B: largo mínimo, sin reglas de composición.
