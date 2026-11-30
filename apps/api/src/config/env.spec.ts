@@ -12,6 +12,8 @@ describe('validateEnv', () => {
       PORT: 3000,
       CORS_ORIGINS: [],
       LOG_FORMAT: 'pretty',
+      TRUST_PROXY_HOPS: 0,
+      AUTH_RATE_LIMIT_PER_MINUTE: 10,
     });
   });
 

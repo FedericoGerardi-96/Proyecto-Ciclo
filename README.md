@@ -37,11 +37,13 @@ pnpm dev:web                       # http://localhost:4200
 | `pnpm typecheck` | TypeScript estricto en todas las apps |
 | `pnpm lint` | Lint (oxlint en la API) |
 | `pnpm test` | Tests unitarios de todas las apps |
-| `pnpm --filter @ciclo/api test:e2e` | E2E del pipeline HTTP de la API |
+| `pnpm test:e2e` | E2E del pipeline HTTP de la API (sin base de datos) |
+| `pnpm test:int` | Integración de la API contra PostgreSQL real (requiere `pnpm db:up`; usa la base `ciclo_test`, que crea y migra sola) |
 | `pnpm build` | Build de producción de todas las apps |
 
 ## API: convenciones
 
 - Rutas bajo `/api/v1`. Health: `GET /api/v1/health/live` y `GET /api/v1/health/ready`.
+- Autenticación por cookie de sesión (ADR-003): `POST /auth/register`, `POST /auth/login`, `POST /auth/logout`, `GET /me`. Toda ruta exige sesión salvo las marcadas como públicas.
 - Errores con formato único: `{ "error": { "code", "message", "requestId", "details?" } }`.
 - Cada respuesta incluye `X-Request-Id` para correlacionar con los logs.

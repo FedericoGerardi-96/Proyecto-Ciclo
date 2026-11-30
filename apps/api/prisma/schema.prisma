@@ -52,8 +52,30 @@ model User {
   updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   memberships TenantMembership[]
+  sessions    Session[]
 
   @@map("users")
+}
+
+/// Sesión de login (ADR-003). El token viaja solo en la cookie; acá se guarda su hash SHA-256.
+model Session {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  userId     String   @map("user_id") @db.Uuid
+  /// SHA-256 del token opaco (32 bytes). Una filtración de la tabla no permite usar las sesiones.
+  tokenHash  Bytes    @unique @map("token_hash")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  /// Vencimiento absoluto: la sesión no se extiende más allá de esta fecha.
+  expiresAt  DateTime @map("expires_at") @db.Timestamptz(6)
+  /// Último uso, para el vencimiento por inactividad (se actualiza con baja frecuencia).
+  lastUsedAt DateTime @default(now()) @map("last_used_at") @db.Timestamptz(6)
+  ipAddress  String?  @map("ip_address") @db.VarChar(45)
+  userAgent  String?  @map("user_agent") @db.VarChar(255)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("sessions")
 }
 
 /// Empresa cliente de la plataforma (tenant).

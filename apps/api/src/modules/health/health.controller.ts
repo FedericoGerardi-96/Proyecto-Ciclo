@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { Public } from '../auth/auth.decorators.js';
 
 export interface HealthStatus {
   status: 'ok';
@@ -16,6 +17,7 @@ export interface HealthStatus {
  * - `ready`: puede atender tráfico real (base de datos accesible).
  */
 @ApiTags('health')
+@Public()
 @Controller('health')
 export class HealthController {
   private readonly logger = new Logger(HealthController.name);

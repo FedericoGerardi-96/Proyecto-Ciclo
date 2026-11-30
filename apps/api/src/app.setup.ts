@@ -1,11 +1,13 @@
 import { VersioningType } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
 import { HttpExceptionFilter } from './common/http-exception.filter.js';
 import { requestIdMiddleware } from './common/request-id.middleware.js';
 import { createValidationPipe } from './common/validation.js';
 import { AppConfig } from './config/app-config.service.js';
+import { SESSION_COOKIE_DOC, sessionCookieName } from './modules/auth/session-policy.js';
 
 export const API_PREFIX = 'api';
 export const DOCS_PATH = `${API_PREFIX}/docs`;
@@ -17,10 +19,15 @@ export const DOCS_PATH = `${API_PREFIX}/docs`;
 export function configureApp(app: NestExpressApplication): void {
   const config = app.get(AppConfig);
 
+  // req.ip sale de X-Forwarded-For solo si hay proxies confiables configurados.
+  app.set('trust proxy', config.trustProxyHops);
+
   app.use(requestIdMiddleware);
   app.use(helmet());
   app.disable('x-powered-by');
   app.useBodyParser('json', { limit: '100kb' });
+  // Cookies sin firmar: el token de sesión ya es aleatorio y se valida contra la base.
+  app.use(cookieParser());
 
   app.enableCors({
     // Lista explícita; sin comodines. Con cookies de sesión (ADR-003) `credentials` es necesario.
@@ -43,6 +50,7 @@ export function configureApp(app: NestExpressApplication): void {
         .setTitle('Ciclo API')
         .setDescription('API REST de Ciclo. Errores con formato { error: { code, message, requestId, details? } }.')
         .setVersion('1')
+        .addCookieAuth(sessionCookieName(config.isProduction), { type: 'apiKey', in: 'cookie' }, SESSION_COOKIE_DOC)
         .build(),
     );
     SwaggerModule.setup(DOCS_PATH, app, document);

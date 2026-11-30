@@ -56,9 +56,13 @@ export class HttpExceptionFilter implements ExceptionFilter {
         ? exception.getStatus()
         : HttpStatus.INTERNAL_SERVER_ERROR;
 
+    // Una excepción 4xx puede traer su propio código y detalles:
+    // `new ConflictException({ code: 'SLUG_TAKEN', message, details })`.
+    const custom = status < 500 ? this.customPayload(exception) : {};
+
     const body: ApiErrorBody = {
       error: {
-        code: CODE_BY_STATUS[status] ?? (status >= 500 ? 'INTERNAL_ERROR' : 'ERROR'),
+        code: custom.code ?? CODE_BY_STATUS[status] ?? (status >= 500 ? 'INTERNAL_ERROR' : 'ERROR'),
         message: this.publicMessage(exception, status),
         requestId: req.requestId,
       },
@@ -66,6 +70,8 @@ export class HttpExceptionFilter implements ExceptionFilter {
 
     if (exception instanceof ValidationFailedException) {
       body.error.details = { fields: exception.fieldErrors };
+    } else if (custom.details !== undefined) {
+      body.error.details = custom.details;
     }
 
     if (status >= 500) {
@@ -76,6 +82,21 @@ export class HttpExceptionFilter implements ExceptionFilter {
     }
 
     res.status(status).json(body);
+  }
+
+  private customPayload(exception: unknown): { code?: string; details?: unknown } {
+    if (!(exception instanceof HttpException)) {
+      return {};
+    }
+    const response = exception.getResponse();
+    if (typeof response !== 'object' || response === null) {
+      return {};
+    }
+    const { code, details } = response as { code?: unknown; details?: unknown };
+    return {
+      ...(typeof code === 'string' && /^[A-Z][A-Z0-9_]*$/.test(code) ? { code } : {}),
+      ...(details !== undefined ? { details } : {}),
+    };
   }
 
   private publicMessage(exception: unknown, status: number): string {

@@ -1,5 +1,6 @@
 import {
   ArgumentsHost,
+  ConflictException,
   ForbiddenException,
   HttpStatus,
   InternalServerErrorException,
@@ -57,6 +58,32 @@ describe('HttpExceptionFilter', () => {
       code: 'VALIDATION_ERROR',
       details: { fields: { email: ['email must be an email'] } },
     });
+  });
+
+  it('respeta el código y los detalles propios de una excepción 4xx', () => {
+    const { host, status, json } = createHost();
+    filter.catch(
+      new ConflictException({
+        code: 'SLUG_TAKEN',
+        message: 'No disponible',
+        details: { fields: { slug: ['No está disponible'] } },
+      }),
+      host,
+    );
+
+    expect(status).toHaveBeenCalledWith(409);
+    expect(json.mock.calls[0]?.[0].error).toEqual({
+      code: 'SLUG_TAKEN',
+      message: 'No disponible',
+      requestId: 'req-12345678',
+      details: { fields: { slug: ['No está disponible'] } },
+    });
+  });
+
+  it('ignora códigos propios con formato inválido', () => {
+    const { host, json } = createHost();
+    filter.catch(new ConflictException({ code: 'not valid!', message: 'x' }), host);
+    expect(json.mock.calls[0]?.[0].error.code).toBe('CONFLICT');
   });
 
   it('oculta el detalle de errores inesperados y los registra en el log', () => {
