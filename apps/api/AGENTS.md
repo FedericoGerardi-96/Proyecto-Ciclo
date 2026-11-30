@@ -22,7 +22,9 @@ Los paquetes de Nest son solo ESM, y este proyecto también: los imports relativ
 
 - Módulos por dominio en `src/modules/<dominio>`; infraestructura transversal en `src/common`, `src/config`, `src/prisma`.
 - Configuración solo desde `AppConfig` (validada al iniciar con Zod en `src/config/env.ts`); nunca leer `process.env` en otros lugares.
-- Toda consulta de negocio recibe el tenant verificado (ADR-004). No inyectar el cliente Prisma crudo en módulos de dominio.
+- Toda consulta de negocio recibe el tenant verificado (ADR-004): el controller usa `@RequireTenant()` o `@Roles(...)` y pasa `@CurrentTenant() ctx` al servicio, que filtra por `ctx.tenantId`. Nunca tomar un tenant del body, la query o la ruta.
+- Rutas abiertas solo con `@Public()`; todo lo demás exige sesión (deny-by-default).
+- Cada módulo de negocio necesita tests de integración negativos cross-tenant (ver `test/int/tenancy.int-spec.ts`).
 - Errores: lanzar excepciones HTTP de Nest; el filtro global les da formato `{ error: { code, message, requestId, details? } }`.
 - Tests unitarios junto al código (`*.spec.ts`); e2e en `test/`. Cubrir el comportamiento que cambiás, incluidos los casos negativos de permisos y de tenant.
 - Sin servicios pagos ni telemetría de terceros sin una decisión registrada en un ADR.

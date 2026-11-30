@@ -45,5 +45,6 @@ pnpm dev:web                       # http://localhost:4200
 
 - Rutas bajo `/api/v1`. Health: `GET /api/v1/health/live` y `GET /api/v1/health/ready`.
 - Autenticación por cookie de sesión (ADR-003): `POST /auth/register`, `POST /auth/login`, `POST /auth/logout`, `GET /me`. Toda ruta exige sesión salvo las marcadas como públicas.
+- Empresa activa (ADR-004): las rutas de negocio exigen el header `X-Tenant: <slug>` y una membresía activa en esa empresa. Ej.: `GET /tenants/current`, `PATCH /tenants/current/settings`, `GET /tenants/current/members`.
 - Errores con formato único: `{ "error": { "code", "message", "requestId", "details?" } }`.
 - Cada respuesta incluye `X-Request-Id` para correlacionar con los logs.
