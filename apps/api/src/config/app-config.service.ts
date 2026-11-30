@@ -33,4 +33,12 @@ export class AppConfig {
   get logFormat(): Env['LOG_FORMAT'] {
     return this.config.get('LOG_FORMAT', { infer: true });
   }
+
+  get trustProxyHops(): number {
+    return this.config.get('TRUST_PROXY_HOPS', { infer: true });
+  }
+
+  get authRateLimitPerMinute(): number {
+    return this.config.get('AUTH_RATE_LIMIT_PER_MINUTE', { infer: true });
+  }
 }

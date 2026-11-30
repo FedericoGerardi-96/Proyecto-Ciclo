@@ -15,6 +15,8 @@
     "lint": "pnpm -r --if-present lint",
     "test": "pnpm -r --if-present test",
     "build": "pnpm -r --if-present build",
-    "typecheck": "pnpm -r --if-present typecheck"
+    "typecheck": "pnpm -r --if-present typecheck",
+    "test:e2e": "pnpm --filter @ciclo/api test:e2e",
+    "test:int": "pnpm --filter @ciclo/api test:int"
   }
 }

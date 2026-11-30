@@ -21,6 +21,14 @@ export const envSchema = z.object({
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
   CORS_ORIGINS: commaSeparatedOrigins,
   LOG_FORMAT: z.enum(['pretty', 'json']).default('pretty'),
+  /**
+   * Cantidad de proxies confiables delante de la API (0 = ninguno). Define de
+   * dónde sale la IP del cliente para el rate limiting: un valor mayor al real
+   * permite falsificar la IP con X-Forwarded-For.
+   */
+  TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(0),
+  /** Intentos de login/registro permitidos por IP y por minuto. */
+  AUTH_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).max(10_000).default(10),
 });
 
 export type Env = z.infer<typeof envSchema>;

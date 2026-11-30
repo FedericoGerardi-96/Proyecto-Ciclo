@@ -1,0 +1,145 @@
+import { ConflictException, Injectable, UnauthorizedException } from '@nestjs/common';
+import { PrismaService } from '../../prisma/prisma.service.js';
+import { isUniqueViolation } from '../../prisma/prisma-errors.js';
+import type { LoginDto, RegisterDto } from './dto/auth.dto.js';
+import type { MeResponse } from './dto/me.response.js';
+import { PasswordService } from './password.service.js';
+import { type CreatedSession, type SessionMetadata, SessionsService } from './sessions.service.js';
+
+/** Slugs que chocan con rutas o subdominios propios de la plataforma. */
+const RESERVED_SLUGS = new Set([
+  'admin', 'api', 'app', 'auth', 'ciclo', 'docs', 'help', 'login', 'logout',
+  'me', 'register', 'settings', 'soporte', 'static', 'status', 'support', 'www',
+]);
+
+export interface AuthResult {
+  session: CreatedSession;
+  me: MeResponse;
+}
+
+@Injectable()
+export class AuthService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly passwords: PasswordService,
+    private readonly sessions: SessionsService,
+  ) {}
+
+  /**
+   * Alta de empresa: usuario propietario + tenant + configuración + membresía +
+   * sesión, todo en una transacción (si algo falla no queda nada a medias).
+   *
+   * Decisión: un email ya registrado devuelve 409. Revela que la cuenta existe
+   * (enumeración), compromiso aceptado a cambio de una UX clara; se mitiga con
+   * rate limiting. Sumar un usuario existente a otra empresa será por invitación.
+   */
+  async register(dto: RegisterDto, metadata: SessionMetadata): Promise<AuthResult> {
+    if (RESERVED_SLUGS.has(dto.slug)) {
+      throw slugTaken();
+    }
+
+    // El hashing es costoso: se hace antes de abrir la transacción.
+    const passwordHash = await this.passwords.hash(dto.password);
+
+    try {
+      const { userId, session } = await this.prisma.$transaction(async (tx) => {
+        const [emailInUse, slugInUse] = await Promise.all([
+          tx.user.findUnique({ where: { email: dto.email }, select: { id: true } }),
+          tx.tenant.findUnique({ where: { slug: dto.slug }, select: { id: true } }),
+        ]);
+        if (emailInUse) throw emailTaken();
+        if (slugInUse) throw slugTaken();
+
+        const user = await tx.user.create({
+          data: { email: dto.email, displayName: dto.ownerName, passwordHash },
+          select: { id: true },
+        });
+        const tenant = await tx.tenant.create({
+          data: { name: dto.companyName, slug: dto.slug, settings: { create: {} } },
+          select: { id: true },
+        });
+        await tx.tenantMembership.create({
+          data: { tenantId: tenant.id, userId: user.id, role: 'OWNER', status: 'ACTIVE' },
+        });
+        const session = await this.sessions.create(user.id, metadata, tx);
+        return { userId: user.id, session };
+      });
+
+      return { session, me: await this.me(userId) };
+    } catch (error) {
+      // Carrera entre dos registros simultáneos: la restricción UNIQUE de la base decide.
+      if (isUniqueViolation(error, 'slug')) throw slugTaken();
+      if (isUniqueViolation(error, 'email')) throw emailTaken();
+      throw error;
+    }
+  }
+
+  /**
+   * Login. Siempre crea una sesión nueva y revoca la que traiga el navegador
+   * (evita fijación de sesión). Credenciales inválidas → mismo error y tiempo
+   * similar exista o no el usuario.
+   */
+  async login(dto: LoginDto, metadata: SessionMetadata, currentToken?: string): Promise<AuthResult> {
+    const user = await this.prisma.user.findUnique({
+      where: { email: dto.email },
+      select: { id: true, passwordHash: true },
+    });
+
+    const valid = await this.passwords.verify(user?.passwordHash, dto.password);
+    if (!user || !valid) {
+      throw new UnauthorizedException({
+        code: 'INVALID_CREDENTIALS',
+        message: 'Email o contraseña incorrectos',
+      });
+    }
+
+    await this.sessions.revoke(currentToken);
+    await this.sessions.deleteExpiredForUser(user.id);
+    const session = await this.sessions.create(user.id, metadata);
+    return { session, me: await this.me(user.id) };
+  }
+
+  logout(token: string | undefined): Promise<void> {
+    return this.sessions.revoke(token);
+  }
+
+  /** Datos del usuario y sus membresías activas. Nunca incluye datos de otras empresas. */
+  async me(userId: string): Promise<MeResponse> {
+    const user = await this.prisma.user.findUniqueOrThrow({
+      where: { id: userId },
+      select: {
+        id: true,
+        email: true,
+        displayName: true,
+        memberships: {
+          where: { status: 'ACTIVE' },
+          orderBy: { createdAt: 'asc' },
+          select: {
+            id: true,
+            role: true,
+            tenant: { select: { id: true, name: true, slug: true, status: true } },
+          },
+        },
+      },
+    });
+
+    const { memberships, ...profile } = user;
+    return { user: profile, memberships };
+  }
+}
+
+function emailTaken(): ConflictException {
+  return new ConflictException({
+    code: 'EMAIL_TAKEN',
+    message: 'Ya existe una cuenta con ese email. Iniciá sesión.',
+    details: { fields: { email: ['Ya está registrado'] } },
+  });
+}
+
+function slugTaken(): ConflictException {
+  return new ConflictException({
+    code: 'SLUG_TAKEN',
+    message: 'Ese identificador de empresa no está disponible',
+    details: { fields: { slug: ['No está disponible'] } },
+  });
+}
