@@ -12,6 +12,7 @@
     "db:up": "docker compose up -d postgres",
     "db:down": "docker compose down",
     "db:migrate": "pnpm --filter @ciclo/api db:migrate",
+    "db:seed": "pnpm --filter @ciclo/api db:seed",
     "lint": "pnpm -r --if-present lint",
     "test": "pnpm -r --if-present test",
     "build": "pnpm -r --if-present build",
