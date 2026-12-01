@@ -25,7 +25,7 @@ docs/plan    Planes por hito
 pnpm install                       # instala todo el monorepo y genera el cliente Prisma
 cp apps/api/.env.example apps/api/.env
 pnpm db:up                         # PostgreSQL 18 en Docker (127.0.0.1:5432)
-pnpm db:migrate                    # aplica migraciones
+pnpm db:migrate                    # aplica migraciones y crea el rol de la API (ADR-004)
 pnpm dev:api                       # http://localhost:3000/api/v1  · OpenAPI en /api/docs
 pnpm dev:web                       # http://localhost:4200
 ```

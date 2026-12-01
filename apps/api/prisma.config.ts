@@ -13,8 +13,9 @@ export default defineConfig({
     path: 'prisma/migrations',
   },
   datasource: {
-    // `prisma generate` no necesita conexión; migrate/status sí y fallan con un
-    // error claro si falta DATABASE_URL.
-    url: process.env.DATABASE_URL ?? '',
+    // Las migraciones corren con el rol dueño de las tablas, nunca con el de la
+    // API (ADR-004: la API no debe saltear RLS). `prisma generate` no necesita
+    // conexión; migrate/status fallan con un error claro si falta la variable.
+    url: process.env.DATABASE_MIGRATION_URL ?? '',
   },
 });

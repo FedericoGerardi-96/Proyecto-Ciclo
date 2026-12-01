@@ -1,6 +1,6 @@
 # Hito 1 — Fundaciones técnicas: plan
 
-> Estado: **en curso** · Última revisión: 29/11/2026
+> Estado: **en curso** · Última revisión: 30/11/2026
 > Entregable del hito (según la especificación §16): dos empresas de prueba independientes, con branding distinto y sesión funcional, sobre una base probada.
 
 ## 1. Versiones verificadas (29/11/2026)
@@ -33,7 +33,7 @@ Sin `packages/contracts` todavía: el contrato es el OpenAPI de la API. Se crea 
 1. ✅ **Armazón**: monorepo, app Nest con configuración validada, prefijo `/api/v1`, errores consistentes con request ID, helmet, CORS por entorno, OpenAPI, health check, Prisma con esquema de identidad/tenancy y migración inicial, Docker Compose. App Angular generada sin lógica.
 2. ✅ **Autenticación** (30/11/2026): registro de empresa (tenant + settings + membresía propietario en una transacción), login/logout, sesión por cookie, rate limiting, protección por `Origin`, guard global deny-by-default, `GET /me`. Suite de integración contra PostgreSQL (`pnpm test:int`, base `ciclo_test`). Pendientes de auth listados en ADR-003 (recuperación de contraseña, verificación de email).
 3. ✅ **Contexto de tenant y autorización** (30/11/2026): `TenantGuard` con `X-Tenant` + membresía activa, `@RequireTenant()`, `@Roles()` por empresa, `@CurrentTenant()`. Endpoints `GET /tenants/current`, `PATCH /tenants/current/settings` (propietario; HU-01 con color de texto accesible calculado) y `GET /tenants/current/members` (propietario y coordinador). 21 tests de integración de aislamiento y roles (HU-05). Pendiente: invitaciones de miembros y logo (requiere almacenamiento de archivos).
-4. **RLS como segunda barrera** (ADR-004), con tests usando el mismo rol y pool del runtime.
+4. ✅ **RLS como segunda barrera** (30/11/2026, ADR-004 capa 3): rol de la API separado del dueño de las tablas (`ciclo_app` + rol LOGIN), la API no arranca con un rol que saltee RLS, `ScopedDb` fija `app.tenant_id`/`app.user_id` por transacción, políticas en `tenants`, `tenant_settings` y `tenant_memberships`. 10 tests con el mismo rol y pool del runtime, incluidas 40 transacciones en paralelo alternando empresas.
 5. **Frontend base**: shell, login, selección de empresa, tokens white label con validación de contraste.
 6. **CI**: GitHub Actions con lint, typecheck, tests (con Postgres de servicio) y build.
 
