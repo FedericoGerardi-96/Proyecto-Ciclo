@@ -53,7 +53,7 @@ Sin `packages/contracts` todavía: el contrato es el OpenAPI de la API. Se crea 
 | Cookies entre dominios en la demo (Cloudflare Pages ↔ Render) | Navegadores bloquean cookies de terceros; la sesión no funcionaría | Servir la API bajo el mismo sitio: dominio propio con subdominios (`app.` / `api.`) o proxy `/api` desde Pages. Decidir antes del deploy (ADR-003). |
 | RLS + pool de conexiones mal configurado | Fuga de datos entre tenants | `set_config(..., true)` dentro de cada transacción, rol sin `BYPASSRLS`, tests alternando tenants en el mismo pool. |
 | Render Free se duerme | Demo lenta en el primer request | Documentarlo; no depender de cron en ese servicio. |
-| `pnpm test:int` aborta a veces en Windows (worker de Vitest, código 0xC0000409, ~10-20 %) | Falsos rojos locales | No es código de la app: la misma suite en Linux (Node 24.22) dio 0/20. Volver a correr; actualizar Node local a la última 24.x; la referencia es CI en Linux (incremento 6). |
+| `pnpm test:int` abortaba a veces en Windows (worker de Vitest, código 0xC0000409, ~10-20 % con Node 24.15) | Falsos rojos locales | **Resuelto** actualizando Node: con 24.22.3 dio 0/40 en Windows y 0/20 en Linux. `engines` exige `^24.22.3`. |
 | Alcance grande para una sola persona | Hitos inconclusos | Cerrar cada incremento probado antes de abrir el siguiente. |
 
 ## 6. Decisiones pendientes
