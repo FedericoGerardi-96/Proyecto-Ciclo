@@ -1,14 +1,17 @@
 import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import pg from 'pg';
-import { assertIsTestDatabase, TEST_DATABASE_URL } from './test-database.js';
+import { ensureRuntimeRole } from '../../scripts/db-roles.js';
+import { assertIsTestDatabase, TEST_DATABASE_URL, TEST_MIGRATION_DATABASE_URL } from './test-database.js';
 
 /**
- * Prepara la base de tests una vez por corrida: la crea si no existe y aplica
- * las migraciones versionadas (las mismas que en producción, no `db push`).
+ * Prepara la base de tests una vez por corrida: la crea si no existe, aplica
+ * las migraciones versionadas (las mismas que en producción, no `db push`) y
+ * deja listo el rol de la API, igual que en runtime.
  */
 export default async function setup(): Promise<void> {
-  const url = assertIsTestDatabase(TEST_DATABASE_URL);
+  assertIsTestDatabase(TEST_DATABASE_URL);
+  const url = assertIsTestDatabase(TEST_MIGRATION_DATABASE_URL);
   const dbName = url.pathname.slice(1);
 
   const admin = new URL(url);
@@ -33,7 +36,9 @@ export default async function setup(): Promise<void> {
   }
 
   execFileSync(process.execPath, [resolve('node_modules/prisma/build/index.js'), 'migrate', 'deploy'], {
-    env: { ...process.env, DATABASE_URL: TEST_DATABASE_URL },
+    env: { ...process.env, DATABASE_MIGRATION_URL: TEST_MIGRATION_DATABASE_URL },
     stdio: 'pipe',
   });
+
+  await ensureRuntimeRole(TEST_MIGRATION_DATABASE_URL, TEST_DATABASE_URL);
 }

@@ -22,9 +22,11 @@ Los paquetes de Nest son solo ESM, y este proyecto también: los imports relativ
 
 - Módulos por dominio en `src/modules/<dominio>`; infraestructura transversal en `src/common`, `src/config`, `src/prisma`.
 - Configuración solo desde `AppConfig` (validada al iniciar con Zod en `src/config/env.ts`); nunca leer `process.env` en otros lugares.
-- Toda consulta de negocio recibe el tenant verificado (ADR-004): el controller usa `@RequireTenant()` o `@Roles(...)` y pasa `@CurrentTenant() ctx` al servicio, que filtra por `ctx.tenantId`. Nunca tomar un tenant del body, la query o la ruta.
+- Toda consulta de negocio recibe el tenant verificado (ADR-004): el controller usa `@RequireTenant()` o `@Roles(...)` y pasa `@CurrentTenant() ctx` al servicio, que filtra por `ctx.tenantId` y accede a la base solo con `ScopedDb.forTenant(ctx, tx => ...)` (fija el contexto de RLS). Nunca tomar un tenant del body, la query o la ruta.
+- `PrismaService` directo solo para identidad (usuarios, sesiones) e infraestructura: en tablas con RLS no devuelve filas.
 - Rutas abiertas solo con `@Public()`; todo lo demás exige sesión (deny-by-default).
-- Cada módulo de negocio necesita tests de integración negativos cross-tenant (ver `test/int/tenancy.int-spec.ts`).
+- Tabla de negocio nueva: en su migración, `ENABLE ROW LEVEL SECURITY`, política `tenant_id = app_current_tenant_id()` y `GRANT` explícito a `ciclo_app` (ver `prisma/migrations/*_rls_tenant_isolation`).
+- Cada módulo de negocio necesita tests de integración negativos cross-tenant (ver `test/int/tenancy.int-spec.ts` y `test/int/rls.int-spec.ts`).
 - Errores: lanzar excepciones HTTP de Nest; el filtro global les da formato `{ error: { code, message, requestId, details? } }`.
 - Tests unitarios junto al código (`*.spec.ts`); e2e en `test/`. Cubrir el comportamiento que cambiás, incluidos los casos negativos de permisos y de tenant.
 - Sin servicios pagos ni telemetría de terceros sin una decisión registrada en un ADR.

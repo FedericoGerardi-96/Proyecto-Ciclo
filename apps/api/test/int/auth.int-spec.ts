@@ -21,7 +21,7 @@ describe('Autenticación (integración con PostgreSQL)', () => {
   });
 
   beforeEach(async () => {
-    await resetDatabase(ctx.prisma);
+    await resetDatabase(ctx.admin);
   });
 
   afterAll(async () => {
@@ -51,7 +51,7 @@ describe('Autenticación (integración con PostgreSQL)', () => {
         ],
       });
 
-      const settings = await ctx.prisma.tenantSettings.findMany();
+      const settings = await ctx.admin.tenantSettings.findMany();
       expect(settings).toHaveLength(1);
       expect(settings[0]?.primaryColor).toBe('#0F766E');
 
@@ -74,10 +74,10 @@ describe('Autenticación (integración con PostgreSQL)', () => {
       const data = registration();
       const token = sessionTokenFrom(await register(data).expect(201))!;
 
-      const [session] = await ctx.prisma.session.findMany();
+      const [session] = await ctx.admin.session.findMany();
       expect(Buffer.from(session!.tokenHash).equals(createHash('sha256').update(token).digest())).toBe(true);
 
-      const user = await ctx.prisma.user.findUniqueOrThrow({ where: { email: data.email } });
+      const user = await ctx.admin.user.findUniqueOrThrow({ where: { email: data.email } });
       expect(user.passwordHash).toMatch(/^\$argon2id\$/);
       expect(user.passwordHash).not.toContain(data.password);
     });
@@ -87,7 +87,7 @@ describe('Autenticación (integración con PostgreSQL)', () => {
       const res = await register(registration({ slug: 'climasur' })).expect(409);
 
       expect(res.body.error).toMatchObject({ code: 'SLUG_TAKEN', details: { fields: { slug: expect.any(Array) } } });
-      expect(await ctx.prisma.user.count()).toBe(1);
+      expect(await ctx.admin.user.count()).toBe(1);
     });
 
     it('rechaza un slug reservado', async () => {
@@ -100,7 +100,7 @@ describe('Autenticación (integración con PostgreSQL)', () => {
       const res = await register(registration({ email: 'ANA@ejemplo.com' })).expect(409);
 
       expect(res.body.error.code).toBe('EMAIL_TAKEN');
-      expect(await ctx.prisma.tenant.count()).toBe(1);
+      expect(await ctx.admin.tenant.count()).toBe(1);
     });
 
     it('registros simultáneos con el mismo slug: uno gana y la transacción del resto no deja restos', async () => {
@@ -112,10 +112,10 @@ describe('Autenticación (integración con PostgreSQL)', () => {
       expect(statuses).toEqual([201, 409, 409, 409, 409]);
       expect(attempts.filter((r) => r.status === 409).every((r) => r.body.error.code === 'SLUG_TAKEN')).toBe(true);
       // Atomicidad: un solo usuario, tenant, membresía y sesión.
-      expect(await ctx.prisma.user.count()).toBe(1);
-      expect(await ctx.prisma.tenant.count()).toBe(1);
-      expect(await ctx.prisma.tenantMembership.count()).toBe(1);
-      expect(await ctx.prisma.session.count()).toBe(1);
+      expect(await ctx.admin.user.count()).toBe(1);
+      expect(await ctx.admin.tenant.count()).toBe(1);
+      expect(await ctx.admin.tenantMembership.count()).toBe(1);
+      expect(await ctx.admin.session.count()).toBe(1);
     });
 
     it('valida la entrada y devuelve errores por campo sin repetir los valores', async () => {
@@ -194,7 +194,7 @@ describe('Autenticación (integración con PostgreSQL)', () => {
       expect(setCookieHeader(res)).toMatch(/Expires=Thu, 01 Jan 1970/);
 
       await me(token).expect(401);
-      expect(await ctx.prisma.session.count()).toBe(0);
+      expect(await ctx.admin.session.count()).toBe(0);
     });
 
     it('es idempotente sin sesión', async () => {
@@ -216,27 +216,27 @@ describe('Autenticación (integración con PostgreSQL)', () => {
 
     it('rechaza una sesión vencida (absoluta) y la elimina', async () => {
       const token = sessionTokenFrom(await register(registration()).expect(201))!;
-      await ctx.prisma.$executeRawUnsafe(
+      await ctx.admin.$executeRawUnsafe(
         `UPDATE sessions SET created_at = now() - interval '31 days', expires_at = now() - interval '1 day'`,
       );
 
       await me(token).expect(401);
-      expect(await ctx.prisma.session.count()).toBe(0);
+      expect(await ctx.admin.session.count()).toBe(0);
     });
 
     it('rechaza una sesión inactiva por más de 7 días', async () => {
       const token = sessionTokenFrom(await register(registration()).expect(201))!;
-      await ctx.prisma.$executeRawUnsafe(`UPDATE sessions SET last_used_at = now() - interval '8 days'`);
+      await ctx.admin.$executeRawUnsafe(`UPDATE sessions SET last_used_at = now() - interval '8 days'`);
 
       await me(token).expect(401);
     });
 
     it('actualiza last_used_at con baja frecuencia', async () => {
       const token = sessionTokenFrom(await register(registration()).expect(201))!;
-      await ctx.prisma.$executeRawUnsafe(`UPDATE sessions SET last_used_at = now() - interval '10 minutes'`);
+      await ctx.admin.$executeRawUnsafe(`UPDATE sessions SET last_used_at = now() - interval '10 minutes'`);
 
       await me(token).expect(200);
-      const [session] = await ctx.prisma.session.findMany();
+      const [session] = await ctx.admin.session.findMany();
       expect(Date.now() - session!.lastUsedAt.getTime()).toBeLessThan(60_000);
     });
 
@@ -250,7 +250,7 @@ describe('Autenticación (integración con PostgreSQL)', () => {
 
     it('no lista membresías deshabilitadas', async () => {
       const token = sessionTokenFrom(await register(registration()).expect(201))!;
-      await ctx.prisma.tenantMembership.updateMany({ data: { status: 'DISABLED' } });
+      await ctx.admin.tenantMembership.updateMany({ data: { status: 'DISABLED' } });
 
       const res = await me(token).expect(200);
       expect(res.body.memberships).toEqual([]);

@@ -9,7 +9,7 @@ import {
 import { Reflector } from '@nestjs/core';
 import type { Request } from 'express';
 import type { MembershipRole } from '../../generated/prisma/enums.js';
-import { PrismaService } from '../../prisma/prisma.service.js';
+import { ScopedDb } from '../../prisma/scoped-db.js';
 import { REQUIRE_TENANT_KEY, ROLES_KEY, SLUG_PATTERN, TENANT_HEADER } from './tenant-context.js';
 
 /**
@@ -26,7 +26,7 @@ import { REQUIRE_TENANT_KEY, ROLES_KEY, SLUG_PATTERN, TENANT_HEADER } from './te
 export class TenantGuard implements CanActivate {
   constructor(
     private readonly reflector: Reflector,
-    private readonly prisma: PrismaService,
+    private readonly db: ScopedDb,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -52,11 +52,14 @@ export class TenantGuard implements CanActivate {
       });
     }
 
+    const { userId } = req.session;
     const membership = SLUG_PATTERN.test(slug)
-      ? await this.prisma.tenantMembership.findFirst({
-          where: { userId: req.session.userId, status: 'ACTIVE', tenant: { slug } },
-          select: { id: true, role: true, tenant: { select: { id: true, slug: true, status: true } } },
-        })
+      ? await this.db.forUser(userId, (tx) =>
+          tx.tenantMembership.findFirst({
+            where: { userId, status: 'ACTIVE', tenant: { slug } },
+            select: { id: true, role: true, tenant: { select: { id: true, slug: true, status: true } } },
+          }),
+        )
       : null;
 
     if (!membership) {
@@ -74,6 +77,7 @@ export class TenantGuard implements CanActivate {
 
     req.tenant = {
       tenantId: membership.tenant.id,
+      userId,
       slug: membership.tenant.slug,
       membershipId: membership.id,
       role: membership.role,

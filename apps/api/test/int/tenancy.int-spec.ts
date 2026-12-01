@@ -50,7 +50,7 @@ describe('Contexto de empresa y roles (integración con PostgreSQL)', () => {
       .send(body);
 
   beforeEach(async () => {
-    await resetDatabase(ctx.prisma);
+    await resetDatabase(ctx.admin);
 
     const climaSur = registration({ companyName: 'ClimaSur', slug: 'climasur', email: 'ana@climasur.com' });
     ana = sessionTokenFrom(await request(http).post('/api/v1/auth/register').send(climaSur).expect(201))!;
@@ -115,13 +115,13 @@ describe('Contexto de empresa y roles (integración con PostgreSQL)', () => {
 
     it('perder la membresía corta el acceso en el siguiente request', async () => {
       await get('/tenants/current', coordinator, 'climasur').expect(200);
-      await ctx.prisma.tenantMembership.updateMany({ where: { role: 'COORDINATOR' }, data: { status: 'DISABLED' } });
+      await ctx.admin.tenantMembership.updateMany({ where: { role: 'COORDINATOR' }, data: { status: 'DISABLED' } });
 
       await get('/tenants/current', coordinator, 'climasur').expect(404);
     });
 
     it('una empresa suspendida bloquea a sus miembros con 403 TENANT_SUSPENDED', async () => {
-      await ctx.prisma.tenant.update({ where: { slug: 'climasur' }, data: { status: 'SUSPENDED' } });
+      await ctx.admin.tenant.update({ where: { slug: 'climasur' }, data: { status: 'SUSPENDED' } });
 
       const res = await get('/tenants/current', ana, 'climasur').expect(403);
       expect(res.body.error.code).toBe('TENANT_SUSPENDED');
@@ -168,23 +168,23 @@ describe('Contexto de empresa y roles (integración con PostgreSQL)', () => {
       const res = await patchSettings(token(), 'climasur', { name: 'Hackeado' }).expect(403);
 
       expect(res.body.error.code).toBe('FORBIDDEN_ROLE');
-      expect((await ctx.prisma.tenant.findUniqueOrThrow({ where: { slug: 'climasur' } })).name).toBe('ClimaSur');
+      expect((await ctx.admin.tenant.findUniqueOrThrow({ where: { slug: 'climasur' } })).name).toBe('ClimaSur');
     });
 
     it('un propietario de otra empresa no puede modificar ClimaSur cambiando el header', async () => {
       await patchSettings(bruno, 'climasur', { name: 'Hackeado', primaryColor: '#FF0000' }).expect(404);
 
-      const climaSur = await ctx.prisma.tenant.findUniqueOrThrow({ where: { slug: 'climasur' }, include: { settings: true } });
+      const climaSur = await ctx.admin.tenant.findUniqueOrThrow({ where: { slug: 'climasur' }, include: { settings: true } });
       expect(climaSur.name).toBe('ClimaSur');
       expect(climaSur.settings?.primaryColor).toBe('#0F766E');
     });
 
     it('no permite elegir la empresa desde el body ni cambiar el slug', async () => {
-      const tecnoFix = await ctx.prisma.tenant.findUniqueOrThrow({ where: { slug: 'tecnofix' } });
+      const tecnoFix = await ctx.admin.tenant.findUniqueOrThrow({ where: { slug: 'tecnofix' } });
       const res = await patchSettings(ana, 'climasur', { tenantId: tecnoFix.id, slug: 'otra', name: 'X' }).expect(422);
 
       expect(Object.keys(res.body.error.details.fields).sort()).toEqual(['slug', 'tenantId']);
-      expect((await ctx.prisma.tenant.findUniqueOrThrow({ where: { id: tecnoFix.id } })).name).toBe('TecnoFix');
+      expect((await ctx.admin.tenant.findUniqueOrThrow({ where: { id: tecnoFix.id } })).name).toBe('TecnoFix');
     });
 
     it('valida los datos', async () => {

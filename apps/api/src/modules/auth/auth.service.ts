@@ -1,6 +1,7 @@
 import { ConflictException, Injectable, UnauthorizedException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { isUniqueViolation } from '../../prisma/prisma-errors.js';
+import { applyScope, ScopedDb } from '../../prisma/scoped-db.js';
 import type { LoginDto, RegisterDto } from './dto/auth.dto.js';
 import type { MeResponse } from './dto/me.response.js';
 import { PasswordService } from './password.service.js';
@@ -21,6 +22,7 @@ export interface AuthResult {
 export class AuthService {
   constructor(
     private readonly prisma: PrismaService,
+    private readonly db: ScopedDb,
     private readonly passwords: PasswordService,
     private readonly sessions: SessionsService,
   ) {}
@@ -42,24 +44,29 @@ export class AuthService {
     const passwordHash = await this.passwords.hash(dto.password);
 
     try {
-      const { userId, session } = await this.prisma.$transaction(async (tx) => {
-        const [emailInUse, slugInUse] = await Promise.all([
-          tx.user.findUnique({ where: { email: dto.email }, select: { id: true } }),
-          tx.tenant.findUnique({ where: { slug: dto.slug }, select: { id: true } }),
-        ]);
+      const { userId, session } = await this.db.transaction({}, async (tx) => {
+        const emailInUse = await tx.user.findUnique({ where: { email: dto.email }, select: { id: true } });
         if (emailInUse) throw emailTaken();
-        if (slugInUse) throw slugTaken();
+        // El slug no se consulta antes: RLS oculta las empresas ajenas. Lo
+        // decide la restricción UNIQUE (ver el catch).
 
         const user = await tx.user.create({
           data: { email: dto.email, displayName: dto.ownerName, passwordHash },
           select: { id: true },
         });
-        const tenant = await tx.tenant.create({
-          data: { name: dto.companyName, slug: dto.slug, settings: { create: {} } },
+
+        // RLS exige que la empresa nueva sea el contexto antes de insertarla:
+        // el id (UUIDv7, ADR-005) se genera en la base y se fija primero.
+        const [generated] = await tx.$queryRaw<{ id: string }[]>`SELECT uuidv7()::text AS id`;
+        const tenantId = generated!.id;
+        await applyScope(tx, { tenantId, userId: user.id });
+
+        await tx.tenant.create({
+          data: { id: tenantId, name: dto.companyName, slug: dto.slug, settings: { create: {} } },
           select: { id: true },
         });
         await tx.tenantMembership.create({
-          data: { tenantId: tenant.id, userId: user.id, role: 'OWNER', status: 'ACTIVE' },
+          data: { tenantId, userId: user.id, role: 'OWNER', status: 'ACTIVE' },
         });
         const session = await this.sessions.create(user.id, metadata, tx);
         return { userId: user.id, session };
@@ -105,23 +112,26 @@ export class AuthService {
 
   /** Datos del usuario y sus membresías activas. Nunca incluye datos de otras empresas. */
   async me(userId: string): Promise<MeResponse> {
-    const user = await this.prisma.user.findUniqueOrThrow({
-      where: { id: userId },
-      select: {
-        id: true,
-        email: true,
-        displayName: true,
-        memberships: {
-          where: { status: 'ACTIVE' },
-          orderBy: { createdAt: 'asc' },
-          select: {
-            id: true,
-            role: true,
-            tenant: { select: { id: true, name: true, slug: true, status: true } },
+    // Contexto de usuario: RLS solo deja ver sus membresías y sus empresas.
+    const user = await this.db.forUser(userId, (tx) =>
+      tx.user.findUniqueOrThrow({
+        where: { id: userId },
+        select: {
+          id: true,
+          email: true,
+          displayName: true,
+          memberships: {
+            where: { status: 'ACTIVE' },
+            orderBy: { createdAt: 'asc' },
+            select: {
+              id: true,
+              role: true,
+              tenant: { select: { id: true, name: true, slug: true, status: true } },
+            },
           },
         },
-      },
-    });
+      }),
+    );
 
     const { memberships, ...profile } = user;
     return { user: profile, memberships };

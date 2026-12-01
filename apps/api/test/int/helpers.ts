@@ -5,13 +5,22 @@ import { AppModule } from '../../src/app.module.js';
 import { configureApp } from '../../src/app.setup.js';
 import { AppConfig } from '../../src/config/app-config.service.js';
 import { PasswordService } from '../../src/modules/auth/password.service.js';
+import { PrismaPg } from '@prisma/adapter-pg';
+import { PrismaClient } from '../../src/generated/prisma/client.js';
 import { PrismaService } from '../../src/prisma/prisma.service.js';
+import { TEST_MIGRATION_DATABASE_URL } from './test-database.js';
 
 export const SESSION_COOKIE = 'ciclo_session';
 
 export interface TestApp {
   app: NestExpressApplication;
+  /** Cliente de la app: rol de la API, sujeto a RLS (el mismo pool del runtime). */
   prisma: PrismaService;
+  /**
+   * Cliente con el rol dueño de las tablas: saltea RLS. Solo para preparar y
+   * verificar datos desde los tests, nunca para simular a la API.
+   */
+  admin: PrismaClient;
 }
 
 export interface TestAppOptions {
@@ -29,12 +38,23 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
   const app = moduleRef.createNestApplication<NestExpressApplication>({ logger: false });
   configureApp(app);
   await app.init();
-  return { app, prisma: app.get(PrismaService) };
+  const admin = createAdminClient();
+  // Al cerrar la app se cierra también el cliente admin.
+  const close = app.close.bind(app);
+  app.close = async () => {
+    await close();
+    await admin.$disconnect();
+  };
+  return { app, prisma: app.get(PrismaService), admin };
 }
 
-/** Vacía todas las tablas de negocio (CASCADE alcanza a las dependientes). */
-export async function resetDatabase(prisma: PrismaService): Promise<void> {
-  await prisma.$executeRawUnsafe('TRUNCATE TABLE "users", "tenants" CASCADE');
+export function createAdminClient(): PrismaClient {
+  return new PrismaClient({ adapter: new PrismaPg({ connectionString: TEST_MIGRATION_DATABASE_URL }) });
+}
+
+/** Vacía todas las tablas (CASCADE alcanza a las dependientes). Con el rol dueño. */
+export async function resetDatabase(admin: PrismaClient): Promise<void> {
+  await admin.$executeRawUnsafe('TRUNCATE TABLE "users", "tenants" CASCADE');
 }
 
 /** Extrae el valor de la cookie de sesión de una respuesta, o undefined. */
@@ -75,13 +95,13 @@ export async function addMember(ctx: TestApp, spec: MemberSpec): Promise<{ email
   counter += 1;
   const email = spec.email ?? `miembro${counter}@ejemplo.com`;
   const passwordHash = await ctx.app.get(PasswordService).hash(MEMBER_PASSWORD);
-  const user = await ctx.prisma.user.upsert({
+  const user = await ctx.admin.user.upsert({
     where: { email },
     create: { email, displayName: `Miembro ${counter}`, passwordHash },
     update: {},
   });
-  const tenant = await ctx.prisma.tenant.findUniqueOrThrow({ where: { slug: spec.tenantSlug } });
-  await ctx.prisma.tenantMembership.create({
+  const tenant = await ctx.admin.tenant.findUniqueOrThrow({ where: { slug: spec.tenantSlug } });
+  await ctx.admin.tenantMembership.create({
     data: { tenantId: tenant.id, userId: user.id, role: spec.role, status: spec.status ?? 'ACTIVE' },
   });
   return { email };

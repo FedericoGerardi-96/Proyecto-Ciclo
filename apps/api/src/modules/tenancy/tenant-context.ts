@@ -16,6 +16,8 @@ export const ROLES_KEY = 'ciclo:roles';
  */
 export interface TenantContext {
   tenantId: string;
+  /** Usuario autenticado (también lo usan las políticas RLS). */
+  userId: string;
   slug: string;
   membershipId: string;
   role: MembershipRole;
