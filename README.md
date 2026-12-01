@@ -26,9 +26,21 @@ pnpm install                       # instala todo el monorepo y genera el client
 cp apps/api/.env.example apps/api/.env
 pnpm db:up                         # PostgreSQL 18 en Docker (127.0.0.1:5432)
 pnpm db:migrate                    # aplica migraciones y crea el rol de la API (ADR-004)
+pnpm db:seed                       # opcional: carga las empresas demo (se puede repetir)
 pnpm dev:api                       # http://localhost:3000/api/v1  · OpenAPI en /api/docs
 pnpm dev:web                       # http://localhost:4200
 ```
+
+### Datos demo
+
+`pnpm db:seed` crea dos empresas ficticias (SIMULACIÓN, solo desarrollo; definidas en `apps/api/prisma/demo-seed.ts`). Todas las cuentas usan la contraseña `ciclo-demo-2026`.
+
+| Empresa (`X-Tenant`) | Color | Personas |
+| --- | --- | --- |
+| ClimaSur Servicios (`climasur`) | `#0E7490` | Ana Pereyra (propietaria) `ana@climasur.example` · Carlos Gómez (coordinador) `carlos@climasur.example` · Diego Ruiz (técnico) `diego@climasur.example` · Lucía Benítez (técnica) |
+| Frío Norte Climatización (`frionorte`) | `#B45309` | Bruno Sosa (propietario) `bruno@frionorte.example` · Lucía Benítez (coordinadora) `lucia@tecnica.example` · Martín Díaz (invitación pendiente, sin acceso) |
+
+Lucía pertenece a las dos empresas con roles distintos: sirve para probar el selector de empresa.
 
 ## Comandos de calidad
 

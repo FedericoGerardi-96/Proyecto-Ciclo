@@ -11,6 +11,8 @@ export default defineConfig({
   schema: 'prisma/schema.prisma',
   migrations: {
     path: 'prisma/migrations',
+    // Datos demo (solo desarrollo); también lo corre `prisma migrate reset`.
+    seed: 'tsx prisma/seed.ts',
   },
   datasource: {
     // Las migraciones corren con el rol dueño de las tablas, nunca con el de la
