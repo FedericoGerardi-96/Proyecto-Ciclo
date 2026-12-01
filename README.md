@@ -16,7 +16,7 @@ docs/plan    Planes por hito
 
 ## Requisitos
 
-- Node.js 24 (`.nvmrc`) y pnpm 11 (`corepack enable` o instalación global)
+- Node.js 24.22.3 o superior dentro de la 24.x (`.nvmrc`) y pnpm 11 (`corepack enable` o instalación global)
 - Docker Desktop (para PostgreSQL local)
 
 ## Puesta en marcha
