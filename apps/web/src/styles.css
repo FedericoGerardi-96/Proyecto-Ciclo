@@ -1,3 +1,187 @@
-/* You can add global styles to this file, and also import other style files */
-
 @import 'tailwindcss';
+@import '@fontsource-variable/inter';
+@import '@fontsource/jetbrains-mono/500.css';
+
+/*
+ * Sistema visual de Ciclo (diseño "Ciclo · Etapa 1").
+ *
+ * Marca blanca: la base neutra es común a todas las empresas; cada empresa
+ * aporta solo su color primario y el texto que va encima (`--brand` y
+ * `--brand-contrast`, los fija ThemeService con valores ya validados).
+ * Las variantes (hover, pressed, subtle) se derivan del primario.
+ * Los colores de estado y el foco NO dependen de la marca.
+ */
+:root {
+  /* Marca neutra de Ciclo: la usan login, registro y selector de empresa. */
+  --brand: #252b33;
+  --brand-contrast: #ffffff;
+}
+
+@theme inline {
+  --color-primary: var(--brand);
+  --color-primary-contrast: var(--brand-contrast);
+  --color-primary-hover: color-mix(in srgb, var(--brand) 85%, #000);
+  --color-primary-pressed: color-mix(in srgb, var(--brand) 72%, #000);
+  --color-primary-subtle: color-mix(in srgb, var(--brand) 10%, #fff);
+}
+
+@theme {
+  --font-sans: 'Inter Variable', Inter, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+
+  /* Neutros */
+  --color-ink: #15191e;
+  --color-ink-soft: #2a3038;
+  --color-muted: #5b6470;
+  --color-faint: #6b7480;
+  --color-on-dark-muted: #c3c9d0;
+  --color-line: #dde1e5;
+  --color-line-strong: #8a939e;
+  --color-canvas: #f6f7f8;
+  --color-surface: #ffffff;
+  --color-surface-muted: #edeff1;
+  --color-ciclo: #252b33;
+
+  /* Foco (fijo, visible sobre cualquier marca) */
+  --color-focus: #4338ca;
+
+  /* Estados (fijos, siempre con ícono y texto) */
+  --color-danger: #b42318;
+  --color-danger-bg: #fdeeec;
+  --color-danger-line: #f2b8b1;
+  --color-warning: #7a4a00;
+  --color-warning-bg: #fff6db;
+  --color-warning-line: #ebcb7a;
+  --color-info: #1e4fa8;
+  --color-info-bg: #eef4ff;
+  --color-info-line: #b5cbf5;
+  --color-success: #166534;
+  --color-success-bg: #ecf7ef;
+  --color-success-line: #a9d8b6;
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+  }
+
+  body {
+    margin: 0;
+    background: var(--color-canvas);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+}
+
+@layer components {
+  /* Anillo de foco del diseño: blanco + índigo, visible sobre cualquier fondo. */
+  .focus-ring:focus-visible {
+    outline: none;
+    box-shadow:
+      0 0 0 2px #ffffff,
+      0 0 0 5px var(--color-focus);
+  }
+
+  .field {
+    box-sizing: border-box;
+    width: 100%;
+    height: 3rem;
+    padding: 0 0.875rem;
+    border-radius: 6px;
+    border: 1px solid var(--color-line-strong);
+    background: var(--color-surface);
+    color: var(--color-ink);
+    font: 400 16px/24px var(--font-sans);
+  }
+  @media (min-width: 64rem) {
+    .field {
+      height: 2.75rem;
+    }
+  }
+  .field::placeholder {
+    color: var(--color-faint);
+  }
+  .field:hover {
+    border-color: var(--color-muted);
+  }
+  .field:focus {
+    outline: none;
+    border-color: var(--color-focus);
+    box-shadow: 0 0 0 1px var(--color-focus);
+  }
+  .field[aria-invalid='true'] {
+    border-color: var(--color-danger);
+    box-shadow: 0 0 0 1px var(--color-danger);
+  }
+  .field:disabled,
+  .field[readonly] {
+    background: var(--color-canvas);
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.625rem;
+    height: 3rem;
+    padding: 0 1.25rem;
+    border-radius: 6px;
+    border: 1px solid transparent;
+    font: 600 16px/20px var(--font-sans);
+    cursor: pointer;
+    white-space: nowrap;
+    text-decoration: none;
+  }
+  @media (min-width: 64rem) {
+    .btn {
+      height: 2.75rem;
+    }
+  }
+  .btn-primary {
+    background: var(--color-primary);
+    color: var(--color-primary-contrast);
+  }
+  .btn-primary:hover {
+    background: var(--color-primary-hover);
+  }
+  .btn-primary:active {
+    background: var(--color-primary-pressed);
+    transform: translateY(1px);
+  }
+  .btn-secondary {
+    background: var(--color-surface);
+    color: var(--color-ink);
+    border-color: var(--color-line-strong);
+  }
+  .btn-secondary:hover {
+    background: var(--color-canvas);
+    border-color: var(--color-muted);
+  }
+  .btn:disabled {
+    background: var(--color-surface-muted);
+    border-color: var(--color-surface-muted);
+    color: var(--color-faint);
+    cursor: not-allowed;
+    transform: none;
+  }
+  .btn[aria-busy='true'] {
+    cursor: progress;
+  }
+
+  .spin {
+    animation: spin 0.9s linear infinite;
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spin {
+    animation-duration: 2.5s;
+  }
+}

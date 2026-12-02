@@ -158,12 +158,19 @@ describe('Row-Level Security (integración con PostgreSQL)', () => {
         memberships: await tx.tenantMembership.findMany({ select: { userId: true } }),
         tenants: await tx.tenant.count(),
         settings: await tx.tenantSettings.count(),
+        // La marca de sus empresas se lee (selector de empresa), pero no se modifica sin la empresa activa.
+        updated: await tx.tenantSettings.updateMany({ data: { primaryColor: '#000000' } }),
       }));
 
       expect(seen.memberships).toEqual([{ userId: climaSur.userId }, { userId: climaSur.userId }]);
       expect(seen.tenants).toBe(2);
-      // La configuración de marca solo se lee con la empresa activa.
-      expect(seen.settings).toBe(0);
+      expect(seen.settings).toBe(2);
+      expect(seen.updated.count).toBe(0);
+    });
+
+    it('no ve la marca de empresas a las que no pertenece', async () => {
+      const settings = await db.forUser(tecnoFix.userId, (tx) => tx.tenantSettings.findMany({ select: { tenantId: true } }));
+      expect(settings).toEqual([{ tenantId: tecnoFix.tenantId }]);
     });
   });
 
