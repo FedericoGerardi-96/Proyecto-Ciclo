@@ -57,6 +57,8 @@ Lucía pertenece a las dos empresas con roles distintos: sirve para probar el se
 | `pnpm test:int` | Integración de la API contra PostgreSQL real (requiere `pnpm db:up`; usa la base `ciclo_test`, que crea y migra sola) |
 | `pnpm build` | Build de producción de todas las apps |
 
+GitHub Actions corre lo mismo en cada PR y en `main` (`.github/workflows/ci.yml`): un job con typecheck, lint, tests unitarios, e2e y build, y otro con los tests de integración contra un PostgreSQL de servicio.
+
 ## API: convenciones
 
 - Rutas bajo `/api/v1`. Health: `GET /api/v1/health/live` y `GET /api/v1/health/ready`.
