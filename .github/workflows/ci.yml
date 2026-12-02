@@ -1,0 +1,65 @@
+# CI del monorepo (Hito 1, incremento 6). Sin secretos: la base de los tests
+# de integración es un contenedor efímero con credenciales de desarrollo.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# Un push nuevo a la misma rama/PR cancela la corrida anterior.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Typecheck, lint, tests y build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4 # versión de pnpm: campo packageManager
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - run: pnpm test
+      - run: pnpm test:e2e
+      - run: pnpm build
+
+  integration:
+    name: Integración contra PostgreSQL
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      # Mismo motor y credenciales que docker-compose.yml. Los tests crean y
+      # migran su propia base (ciclo_test) y el rol de la API (ADR-004).
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: ciclo
+          POSTGRES_PASSWORD: ciclo_dev
+          POSTGRES_DB: ciclo
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ciclo -d ciclo"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test:int
