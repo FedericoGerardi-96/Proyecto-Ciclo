@@ -46,7 +46,7 @@ Al iniciar, la API verifica su rol y **no arranca** si es superusuario, tiene `B
 | Tabla | Lectura | Escritura |
 | --- | --- | --- |
 | `tenants` | empresa activa o con membresía del usuario | insertar/actualizar solo la empresa activa; sin `DELETE` |
-| `tenant_settings` | empresa activa | empresa activa |
+| `tenant_settings` | empresa activa o con membresía del usuario (el selector muestra la marca de cada empresa) | empresa activa |
 | `tenant_memberships` | de la empresa activa o propias del usuario | solo de la empresa activa |
 | `users`, `sessions` | sin RLS: el login busca por email y la sesión por hash antes de conocer usuario o empresa. Protegidas por la capa 1. | |
 

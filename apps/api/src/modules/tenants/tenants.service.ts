@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { ScopedDb } from '../../prisma/scoped-db.js';
 import type { TenantContext } from '../tenancy/tenant-context.js';
-import { contrastTextColor } from './brand-color.js';
+import { contrastTextColor, DEFAULT_PRIMARY_COLOR } from './brand-color.js';
 import type {
   CurrentTenantResponse,
   TenantMemberResponse,
@@ -32,7 +32,7 @@ export class TenantsService {
     );
 
     // Toda empresa se crea con settings (registro atómico); si faltara, es una inconsistencia.
-    const settings = tenant.settings ?? { primaryColor: '#0F766E', contactEmail: null, contactPhone: null };
+    const settings = tenant.settings ?? { primaryColor: DEFAULT_PRIMARY_COLOR, contactEmail: null, contactPhone: null };
 
     return {
       id: tenant.id,

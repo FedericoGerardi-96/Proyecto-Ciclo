@@ -46,7 +46,14 @@ describe('Autenticación (integración con PostgreSQL)', () => {
           {
             id: expect.any(String),
             role: 'OWNER',
-            tenant: { id: expect.any(String), name: 'ClimaSur', slug: 'climasur', status: 'ACTIVE' },
+            tenant: {
+              id: expect.any(String),
+              name: 'ClimaSur',
+              slug: 'climasur',
+              status: 'ACTIVE',
+              primaryColor: '#0F766E',
+              primaryContrastColor: '#FFFFFF',
+            },
           },
         ],
       });

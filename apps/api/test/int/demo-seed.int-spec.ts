@@ -17,7 +17,10 @@ describe('Datos demo (integración con PostgreSQL)', () => {
 
   const login = async (email: string, expected = 200) => {
     const res = await request(http).post('/api/v1/auth/login').send({ email, password: DEMO_PASSWORD }).expect(expected);
-    return { token: sessionTokenFrom(res), body: res.body as { memberships: { role: string; tenant: { slug: string } }[] } };
+    return {
+      token: sessionTokenFrom(res),
+      body: res.body as { memberships: { role: string; tenant: { slug: string; primaryColor: string } }[] },
+    };
   };
 
   const get = (path: string, token: string, tenant: string) =>
@@ -57,6 +60,8 @@ describe('Datos demo (integración con PostgreSQL)', () => {
     const lucia = await login('lucia@tecnica.example');
     const roles = Object.fromEntries(lucia.body.memberships.map((m) => [m.tenant.slug, m.role]));
     expect(roles).toEqual({ climasur: 'TECHNICIAN', frionorte: 'COORDINATOR' });
+    // El selector de empresa muestra cada una con su color.
+    expect(lucia.body.memberships.map((m) => m.tenant.primaryColor)).toEqual(['#0E7490', '#B45309']);
 
     await get('/tenants/current/members', lucia.token!, 'climasur').expect(403);
     const members = await get('/tenants/current/members', lucia.token!, 'frionorte').expect(200);

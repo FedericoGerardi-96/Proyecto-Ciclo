@@ -42,12 +42,16 @@ pnpm dev:web                       # http://localhost:4200
 
 Lucía pertenece a las dos empresas con roles distintos: sirve para probar el selector de empresa.
 
+### Web
+
+`pnpm dev:web` reenvía `/api` a `http://localhost:3000` (`apps/web/proxy.conf.json`), así la cookie de sesión es del mismo origen: levantá también `pnpm dev:api`. Entrá con cualquier cuenta demo; con Lucía vas a ver el selector y cada empresa con su color.
+
 ## Comandos de calidad
 
 | Comando | Qué hace |
 | --- | --- |
 | `pnpm typecheck` | TypeScript estricto en todas las apps |
-| `pnpm lint` | Lint (oxlint en la API) |
+| `pnpm lint` | Lint (oxlint en API y web) |
 | `pnpm test` | Tests unitarios de todas las apps |
 | `pnpm test:e2e` | E2E del pipeline HTTP de la API (sin base de datos) |
 | `pnpm test:int` | Integración de la API contra PostgreSQL real (requiere `pnpm db:up`; usa la base `ciclo_test`, que crea y migra sola) |

@@ -2,6 +2,7 @@ import { ConflictException, Injectable, UnauthorizedException } from '@nestjs/co
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { isUniqueViolation } from '../../prisma/prisma-errors.js';
 import { applyScope, ScopedDb } from '../../prisma/scoped-db.js';
+import { contrastTextColor, DEFAULT_PRIMARY_COLOR } from '../tenants/brand-color.js';
 import type { LoginDto, RegisterDto } from './dto/auth.dto.js';
 import type { MeResponse } from './dto/me.response.js';
 import { PasswordService } from './password.service.js';
@@ -126,7 +127,15 @@ export class AuthService {
             select: {
               id: true,
               role: true,
-              tenant: { select: { id: true, name: true, slug: true, status: true } },
+              tenant: {
+                select: {
+                  id: true,
+                  name: true,
+                  slug: true,
+                  status: true,
+                  settings: { select: { primaryColor: true } },
+                },
+              },
             },
           },
         },
@@ -134,7 +143,16 @@ export class AuthService {
     );
 
     const { memberships, ...profile } = user;
-    return { user: profile, memberships };
+    return {
+      user: profile,
+      memberships: memberships.map(({ tenant: { settings, ...tenant }, ...membership }) => {
+        const primaryColor = settings?.primaryColor ?? DEFAULT_PRIMARY_COLOR;
+        return {
+          ...membership,
+          tenant: { ...tenant, primaryColor, primaryContrastColor: contrastTextColor(primaryColor) },
+        };
+      }),
+    };
   }
 }
 

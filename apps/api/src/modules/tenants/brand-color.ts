@@ -1,6 +1,9 @@
 /** Color en formato #RRGGBB (mismo formato que el CHECK de `tenant_settings.primary_color`). */
 export const HEX_COLOR_PATTERN = /^#[0-9A-Fa-f]{6}$/;
 
+/** Color de marca por defecto (mismo valor que el default de la columna). */
+export const DEFAULT_PRIMARY_COLOR = '#0F766E';
+
 const WHITE = '#FFFFFF';
 const BLACK = '#000000';
 
