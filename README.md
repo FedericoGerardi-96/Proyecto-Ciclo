@@ -2,7 +2,7 @@
 
 SaaS multi-tenant y de marca blanca para pequeñas empresas que instalan, reparan y mantienen equipos (inicialmente climatización).
 
-> Estado: **Hito 1 — Fundaciones técnicas** (en curso). Ver [`docs/plan/hito-1-fundaciones.md`](docs/plan/hito-1-fundaciones.md).
+> Estado: **Hito 2 — Clientes, sedes y equipos** (en curso). Ver [`docs/plan/hito-2-clientes-sedes-equipos.md`](docs/plan/hito-2-clientes-sedes-equipos.md).
 > La fuente de verdad del producto es [`CICLO_ESPECIFICACION_MAESTRA.md`](CICLO_ESPECIFICACION_MAESTRA.md).
 
 ## Estructura
@@ -66,5 +66,7 @@ GitHub Actions corre lo mismo en cada PR y en `main` (`.github/workflows/ci.yml`
 - Rutas bajo `/api/v1`. Health: `GET /api/v1/health/live` y `GET /api/v1/health/ready`.
 - Autenticación por cookie de sesión (ADR-003): `POST /auth/register`, `POST /auth/login`, `POST /auth/logout`, `GET /me`. Toda ruta exige sesión salvo las marcadas como públicas.
 - Empresa activa (ADR-004): las rutas de negocio exigen el header `X-Tenant: <slug>` y una membresía activa en esa empresa. Ej.: `GET /tenants/current`, `PATCH /tenants/current/settings`, `GET /tenants/current/members`.
+- Clientes, sedes y equipos (propietario y coordinador): `/customers`, `/customers/:id/sites`, `/sites/:id` y `/equipment`. Los listados son paginados (`?page=&pageSize=`, máximo 100) y aceptan `?search=`, que no distingue mayúsculas ni acentos.
+- Ediciones con `PATCH` parcial: un campo ausente no cambia, `null` borra un dato opcional.
 - Errores con formato único: `{ "error": { "code", "message", "requestId", "details?" } }`.
 - Cada respuesta incluye `X-Request-Id` para correlacionar con los logs.

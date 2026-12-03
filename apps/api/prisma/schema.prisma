@@ -182,6 +182,8 @@ model Customer {
   contactPhone String?      @map("contact_phone") @db.VarChar(40)
   contactEmail String?      @map("contact_email") @db.VarChar(254)
   notes        String?      @db.Text
+  /// Columna GENERADA en SQL (texto normalizado para búsqueda: nombre y contacto). Solo lectura: nunca escribirla.
+  searchText   String?      @default(dbgenerated()) @map("search_text")
   createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt    DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
 
@@ -190,6 +192,8 @@ model Customer {
 
   /// Destino de FK compuestas: las sedes solo pueden colgar de un cliente de su misma empresa.
   @@unique([tenantId, id])
+  @@index([tenantId, displayName])
+  @@index([searchText(ops: raw("gin_trgm_ops"))], type: Gin)
   @@map("customers")
 }
 
@@ -209,6 +213,8 @@ model CustomerSite {
   postalCode     String?  @map("postal_code") @db.VarChar(12)
   /// Indicaciones para llegar o entrar (horarios, timbre, portería).
   accessNotes    String?  @map("access_notes") @db.Text
+  /// Columna GENERADA en SQL (texto normalizado para búsqueda: nombre y dirección). Solo lectura: nunca escribirla.
+  searchText     String?  @default(dbgenerated()) @map("search_text")
   createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
@@ -218,6 +224,7 @@ model CustomerSite {
 
   @@unique([tenantId, id])
   @@index([tenantId, customerId])
+  @@index([searchText(ops: raw("gin_trgm_ops"))], type: Gin)
   @@map("customer_sites")
 }
 
@@ -237,6 +244,8 @@ model Equipment {
   /// Ubicación física dentro de la sede ("Dormitorio principal", "Terraza").
   location       String?       @db.VarChar(120)
   notes          String?       @db.Text
+  /// Columna GENERADA en SQL (texto normalizado para búsqueda: marca, modelo, serie y ubicación). Solo lectura: nunca escribirla.
+  searchText     String?       @default(dbgenerated()) @map("search_text")
   createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt      DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
 
@@ -246,5 +255,7 @@ model Equipment {
   /// Destino de FK compuestas (órdenes del Hito 3).
   @@unique([tenantId, id])
   @@index([tenantId, customerSiteId])
+  @@index([tenantId, createdAt])
+  @@index([searchText(ops: raw("gin_trgm_ops"))], type: Gin)
   @@map("equipment")
 }

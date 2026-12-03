@@ -1,6 +1,6 @@
 # Hito 2 — Clientes, sedes y equipos: plan
 
-> Estado: **en curso** · Última revisión: 02/12/2026
+> Estado: **en curso** · Última revisión: 03/12/2026
 > Entregable del hito (especificación §16): crear y consultar un equipo correctamente asociado a cliente y sede.
 > Historia principal: HU-02 «Registrar un equipo» (§17). Flujo: §5.2.
 
@@ -42,12 +42,14 @@ equipment       (id, tenant_id, customer_site_id, type, brand?, model?, serial_n
 - **Capacidad:** valor numérico + unidad (`FRIGORIAS_H`, `BTU_H`, `KW`, `TR`), ambos presentes o ambos nulos. En Argentina conviven frigorías y BTU; no se convierte entre unidades para no inventar equivalencias de placa.
 - **Dirección:** se piden calle y número + localidad (lo mínimo para que el técnico llegue); el resto es opcional. Sin geolocalización en este hito.
 - Textos libres con límite de longitud y sin valores en blanco (CHECK en SQL).
-- Índices de búsqueda: se definen en el incremento de la API, según las consultas reales (§11.4).
+- Búsqueda: columna generada `search_text` normalizada e índice trigram por tabla (incremento 2).
 
 ## 5. Incrementos
 
 1. ✅ **Modelo de datos** (02/12/2026): migración `customers_sites_equipment` con tablas, FK compuestas, CHECK, RLS y permisos del rol de la API. 15 tests de integridad y aislamiento (`customers-model.int-spec.ts`) y un test general que exige RLS en toda tabla con `tenant_id` (verificado desactivando RLS en `equipment`: falla). Datos demo de clientes, sedes y equipos (SIMULACIÓN).
-2. **API**: alta, edición y consulta de clientes, sedes y equipos; listados paginados y búsqueda (nombre, dirección, marca, modelo, serie). Tests de permisos por rol y de aislamiento entre empresas. OpenAPI.
+2. ✅ **API** (03/12/2026): `/customers` (listado, alta con primera sede opcional, ficha con sedes, edición), `/customers/:id/sites`, `/sites/:id` y `/equipment` (listado con filtros por sede, cliente y tipo; alta; ficha; edición y cambio de sede). Listados paginados (20 por defecto, máximo 100) con total. 19 tests de integración (`customers-api.int-spec.ts`): criterio de aceptación, validaciones, búsqueda, permisos por rol y aislamiento entre empresas. Documentado en OpenAPI.
+   - **Búsqueda:** migración `customers_search`. Cada tabla tiene una columna generada `search_text` (minúsculas y sin acentos, con `app_search_normalize()`) con índice trigram (`pg_trgm`). Cada palabra buscada debe aparecer en el registro o en su sede o cliente: "avellaneda espiga", "benitez". Los comodines `%` y `_` se buscan literalmente.
+   - **Sin borrado** en este hito: un error de carga se corrige editando o moviendo el equipo de sede. El borrado (o archivo) se define con las órdenes del Hito 3, porque un equipo con historial no se borra.
 3. **Navegación interna de la web**: menú por rol (diseño `AppDesk` / `AppMovil`), y lo pendiente del Hito 1: registro de empresa, configuración de marca y miembros.
 4. **Pantallas de clientes y equipos**: listado con búsqueda, ficha de cliente con sedes, alta/edición de equipo y ficha del equipo con historial vacío. Responsive. Requiere diseño (Claude Design).
 
