@@ -32,6 +32,43 @@ enum MembershipRole {
   @@map("membership_role")
 }
 
+enum CustomerType {
+  PERSON
+  BUSINESS
+
+  @@map("customer_type")
+}
+
+/// Categorías generales (supuesto a validar en el Hito 0; se amplía con una migración).
+enum EquipmentType {
+  SPLIT
+  MULTI_SPLIT
+  WINDOW
+  PORTABLE
+  FLOOR_CEILING
+  CASSETTE
+  DUCTED
+  ROOFTOP
+  VRF
+  CHILLER
+  HEAT_PUMP
+  BOILER
+  REFRIGERATION
+  OTHER
+
+  @@map("equipment_type")
+}
+
+/// Unidad de la capacidad nominal. No se convierte entre unidades.
+enum CapacityUnit {
+  FRIGORIAS_H
+  BTU_H
+  KW
+  TR
+
+  @@map("capacity_unit")
+}
+
 enum MembershipStatus {
   INVITED
   ACTIVE
@@ -90,8 +127,11 @@ model Tenant {
   createdAt DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  settings    TenantSettings?
-  memberships TenantMembership[]
+  settings      TenantSettings?
+  memberships   TenantMembership[]
+  customers     Customer[]
+  customerSites CustomerSite[]
+  equipment     Equipment[]
 
   @@map("tenants")
 }
@@ -129,4 +169,82 @@ model TenantMembership {
   @@unique([tenantId, id])
   @@index([userId])
   @@map("tenant_memberships")
+}
+
+/// Cliente de una empresa: persona o negocio (especificación §5.2).
+model Customer {
+  id           String       @id @default(uuid(7)) @db.Uuid
+  tenantId     String       @map("tenant_id") @db.Uuid
+  type         CustomerType
+  displayName  String       @map("display_name") @db.VarChar(160)
+  /// Persona de contacto (útil cuando el cliente es un negocio).
+  contactName  String?      @map("contact_name") @db.VarChar(120)
+  contactPhone String?      @map("contact_phone") @db.VarChar(40)
+  contactEmail String?      @map("contact_email") @db.VarChar(254)
+  notes        String?      @db.Text
+  createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant Tenant         @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  sites  CustomerSite[]
+
+  /// Destino de FK compuestas: las sedes solo pueden colgar de un cliente de su misma empresa.
+  @@unique([tenantId, id])
+  @@map("customers")
+}
+
+/// Domicilio o sede de un cliente, donde están los equipos.
+model CustomerSite {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  tenantId       String   @map("tenant_id") @db.Uuid
+  customerId     String   @map("customer_id") @db.Uuid
+  /// Nombre opcional para distinguir sedes ("Casa", "Sucursal Centro").
+  name           String?  @db.VarChar(80)
+  /// Calle y número.
+  streetAddress  String   @map("street_address") @db.VarChar(160)
+  /// Piso, departamento, local.
+  addressDetails String?  @map("address_details") @db.VarChar(80)
+  locality       String   @db.VarChar(80)
+  province       String?  @db.VarChar(80)
+  postalCode     String?  @map("postal_code") @db.VarChar(12)
+  /// Indicaciones para llegar o entrar (horarios, timbre, portería).
+  accessNotes    String?  @map("access_notes") @db.Text
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant    Tenant      @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  customer  Customer    @relation(fields: [tenantId, customerId], references: [tenantId, id], onDelete: Restrict)
+  equipment Equipment[]
+
+  @@unique([tenantId, id])
+  @@index([tenantId, customerId])
+  @@map("customer_sites")
+}
+
+/// Equipo instalado en una sede. Solo el tipo es obligatorio (HU-02).
+model Equipment {
+  id             String        @id @default(uuid(7)) @db.Uuid
+  tenantId       String        @map("tenant_id") @db.Uuid
+  customerSiteId String        @map("customer_site_id") @db.Uuid
+  type           EquipmentType
+  brand          String?       @db.VarChar(60)
+  model          String?       @db.VarChar(80)
+  /// No es único: puede faltar o repetirse.
+  serialNumber   String?       @map("serial_number") @db.VarChar(80)
+  /// Capacidad nominal; valor y unidad van juntos (CHECK en la migración).
+  capacityValue  Decimal?      @map("capacity_value") @db.Decimal(10, 2)
+  capacityUnit   CapacityUnit? @map("capacity_unit")
+  /// Ubicación física dentro de la sede ("Dormitorio principal", "Terraza").
+  location       String?       @db.VarChar(120)
+  notes          String?       @db.Text
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant Tenant       @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  site   CustomerSite @relation(fields: [tenantId, customerSiteId], references: [tenantId, id], onDelete: Restrict)
+
+  /// Destino de FK compuestas (órdenes del Hito 3).
+  @@unique([tenantId, id])
+  @@index([tenantId, customerSiteId])
+  @@map("equipment")
 }

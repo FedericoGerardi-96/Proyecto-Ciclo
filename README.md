@@ -42,6 +42,8 @@ pnpm dev:web                       # http://localhost:4200
 
 Lucía pertenece a las dos empresas con roles distintos: sirve para probar el selector de empresa.
 
+Cada empresa tiene además clientes, sedes y equipos de climatización de ejemplo (ClimaSur: 3 clientes y 6 equipos; Frío Norte: 2 clientes y 5 equipos), incluido un equipo viejo sin marca ni número de serie. Los números de serie demo empiezan con `DEMO-`.
+
 ### Web
 
 `pnpm dev:web` reenvía `/api` a `http://localhost:3000` (`apps/web/proxy.conf.json`), así la cookie de sesión es del mismo origen: levantá también `pnpm dev:api`. Entrá con cualquier cuenta demo; con Lucía vas a ver el selector y cada empresa con su color.

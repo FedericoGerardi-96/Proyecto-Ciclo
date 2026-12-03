@@ -1,6 +1,6 @@
 # Hito 1 — Fundaciones técnicas: plan
 
-> Estado: **en curso** · Última revisión: 30/11/2026
+> Estado: **cerrado** (02/12/2026) · Siguiente: [Hito 2](hito-2-clientes-sedes-equipos.md)
 > Entregable del hito (según la especificación §16): dos empresas de prueba independientes, con branding distinto y sesión funcional, sobre una base probada.
 
 ## 1. Versiones verificadas (29/11/2026)

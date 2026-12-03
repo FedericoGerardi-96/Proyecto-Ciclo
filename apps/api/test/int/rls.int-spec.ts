@@ -64,6 +64,23 @@ describe('Row-Level Security (integración con PostgreSQL)', () => {
       expect(role).toEqual({ user: 'ciclo_api', superuser: false, bypass: false, member: true, owner: false });
     });
 
+    it('toda tabla con tenant_id tiene RLS activado y al menos una política', async () => {
+      // Red de seguridad para tablas futuras: olvidar RLS en una migración rompe este test.
+      const tables = await ctx.admin.$queryRaw<{ table: string; rls: boolean; policies: number }[]>`
+        SELECT c.relname AS table, c.relrowsecurity AS rls,
+               (SELECT count(*)::int FROM pg_policies p WHERE p.schemaname = 'public' AND p.tablename = c.relname) AS policies
+        FROM pg_class c
+        JOIN pg_namespace n ON n.oid = c.relnamespace AND n.nspname = 'public'
+        WHERE c.relkind = 'r'
+          AND EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = c.oid AND a.attname = 'tenant_id' AND NOT a.attisdropped)
+        ORDER BY c.relname`;
+
+      expect(tables.map((t) => t.table)).toEqual(
+        expect.arrayContaining(['customer_sites', 'customers', 'equipment', 'tenant_memberships', 'tenant_settings']),
+      );
+      expect(tables.filter((t) => !t.rls || t.policies === 0)).toEqual([]);
+    });
+
     it('la API no arranca si se conecta con un rol que saltea RLS', async () => {
       const privileged = new PrismaService({ databaseUrl: TEST_MIGRATION_DATABASE_URL } as AppConfig);
       try {

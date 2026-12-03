@@ -1,0 +1,67 @@
+# Hito 2 — Clientes, sedes y equipos: plan
+
+> Estado: **en curso** · Última revisión: 02/12/2026
+> Entregable del hito (especificación §16): crear y consultar un equipo correctamente asociado a cliente y sede.
+> Historia principal: HU-02 «Registrar un equipo» (§17). Flujo: §5.2.
+
+## 1. Objetivo del usuario
+
+El coordinador (o el propietario) registra a sus clientes, los domicilios o sedes donde trabaja y los equipos instalados en cada sede, para encontrar rápido el equipo y su historial cuando el cliente vuelve a llamar.
+
+## 2. Reglas de negocio
+
+- Un cliente es una **persona** o un **negocio**, con datos mínimos y un contacto.
+- Un cliente tiene una o varias sedes; una sede tiene cero o más equipos.
+- Del equipo solo el **tipo** es obligatorio. Marca, modelo, número de serie, capacidad, ubicación física y observaciones son opcionales: se debe poder registrar un equipo viejo con datos incompletos.
+- El número de serie **no es único**: puede faltar o repetirse (entre marcas o por errores de carga).
+- Cliente, sede y equipo pertenecen siempre a la misma empresa.
+- Historial del equipo: en este hito existe y está vacío; lo llenan las órdenes del Hito 3.
+
+## 3. Permisos (§3.2)
+
+| Operación | Propietario | Coordinador | Técnico |
+| --- | :---: | :---: | :---: |
+| Consultar clientes, sedes y equipos | Sí | Sí | **No por ahora** |
+| Crear y editar clientes, sedes y equipos | Sí | Sí | No |
+
+**Supuesto:** la especificación da al técnico acceso «solo a lo necesario para órdenes asignadas». Como las órdenes llegan en el Hito 3, en este hito el técnico no ve clientes ni equipos; el acceso se abre junto con las órdenes, filtrado por asignación.
+
+## 4. Modelo de datos
+
+```text
+customers       (id, tenant_id, type, display_name, contact_name?, contact_phone?, contact_email?, notes?, timestamps)
+customer_sites  (id, tenant_id, customer_id, name?, street_address, address_details?, locality,
+                 province?, postal_code?, access_notes?, timestamps)
+equipment       (id, tenant_id, customer_site_id, type, brand?, model?, serial_number?,
+                 capacity_value?, capacity_unit?, location?, notes?, timestamps)
+```
+
+- **Aislamiento (ADR-004):** cada tabla lleva `tenant_id`, `UNIQUE (tenant_id, id)` y **FK compuestas** `(tenant_id, customer_id)` y `(tenant_id, customer_site_id)`: la base rechaza una sede colgada de un cliente de otra empresa, aunque la API tuviera un error. RLS con la misma política que el resto (`tenant_id = app_current_tenant_id()`).
+- **Borrado:** las FK son `RESTRICT`. No se borra un cliente con sedes ni una sede con equipos; cuando existan órdenes, tampoco un equipo con historial.
+- **Tipo de equipo:** enum con categorías generales del rubro más `OTHER`. **Supuesto a validar en el Hito 0:** la lista se amplía con una migración si las empresas usan otras categorías.
+- **Capacidad:** valor numérico + unidad (`FRIGORIAS_H`, `BTU_H`, `KW`, `TR`), ambos presentes o ambos nulos. En Argentina conviven frigorías y BTU; no se convierte entre unidades para no inventar equivalencias de placa.
+- **Dirección:** se piden calle y número + localidad (lo mínimo para que el técnico llegue); el resto es opcional. Sin geolocalización en este hito.
+- Textos libres con límite de longitud y sin valores en blanco (CHECK en SQL).
+- Índices de búsqueda: se definen en el incremento de la API, según las consultas reales (§11.4).
+
+## 5. Incrementos
+
+1. ✅ **Modelo de datos** (02/12/2026): migración `customers_sites_equipment` con tablas, FK compuestas, CHECK, RLS y permisos del rol de la API. 15 tests de integridad y aislamiento (`customers-model.int-spec.ts`) y un test general que exige RLS en toda tabla con `tenant_id` (verificado desactivando RLS en `equipment`: falla). Datos demo de clientes, sedes y equipos (SIMULACIÓN).
+2. **API**: alta, edición y consulta de clientes, sedes y equipos; listados paginados y búsqueda (nombre, dirección, marca, modelo, serie). Tests de permisos por rol y de aislamiento entre empresas. OpenAPI.
+3. **Navegación interna de la web**: menú por rol (diseño `AppDesk` / `AppMovil`), y lo pendiente del Hito 1: registro de empresa, configuración de marca y miembros.
+4. **Pantallas de clientes y equipos**: listado con búsqueda, ficha de cliente con sedes, alta/edición de equipo y ficha del equipo con historial vacío. Responsive. Requiere diseño (Claude Design).
+
+## 6. Criterios de aceptación del hito
+
+- Un coordinador crea un cliente, una sede y un equipo sin número de serie, y lo encuentra buscando por cliente, sede o equipo.
+- Un equipo nunca queda asociado a una sede de otra empresa (probado en la base y en la API).
+- Un técnico no accede a clientes ni equipos; ninguna persona ve datos de otra empresa.
+- Listados paginados; pantallas usables en celular.
+
+## 7. Riesgos
+
+| Riesgo | Mitigación |
+| --- | --- |
+| Categorías de equipo que no coinciden con el rubro real | Enum chico con `OTHER`; revisar con empresas en el Hito 0. |
+| Búsqueda lenta o sin acentos ("Benitez" vs "Benítez") | Diseñar índices y normalización con las consultas reales del incremento 2. |
+| Datos personales de clientes finales | Solo los datos mínimos; nada en logs; aislamiento por empresa en tres capas. |

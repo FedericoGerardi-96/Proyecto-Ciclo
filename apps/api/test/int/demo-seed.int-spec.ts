@@ -72,6 +72,25 @@ describe('Datos demo (integración con PostgreSQL)', () => {
     await login('martin@frionorte.example', 401);
   });
 
+  it('cada empresa tiene sus clientes, sedes y equipos, incluido uno con datos incompletos', async () => {
+    const counts = await ctx.admin.tenant.findMany({
+      where: { slug: { in: DEMO_COMPANIES.map((c) => c.slug) } },
+      orderBy: { slug: 'asc' },
+      select: { slug: true, _count: { select: { customers: true, customerSites: true, equipment: true } } },
+    });
+    expect(counts).toEqual([
+      { slug: 'climasur', _count: { customers: 3, customerSites: 4, equipment: 6 } },
+      { slug: 'frionorte', _count: { customers: 2, customerSites: 3, equipment: 5 } },
+    ]);
+
+    // HU-02: un equipo viejo sin marca, modelo, serie ni capacidad.
+    const incomplete = await ctx.admin.equipment.findFirst({
+      where: { tenant: { slug: 'climasur' }, brand: null, serialNumber: null, capacityValue: null },
+      select: { site: { select: { customer: { select: { displayName: true } } } } },
+    });
+    expect(incomplete?.site.customer.displayName).toBe('Juan Pérez');
+  });
+
   it('es idempotente y no toca datos que no son demo', async () => {
     await request(http).post('/api/v1/auth/register').send(registration({ slug: 'real-sa' })).expect(201);
 
