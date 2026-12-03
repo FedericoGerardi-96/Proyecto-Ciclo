@@ -15,3 +15,8 @@ export function isUniqueViolation(error: unknown, field?: string): boolean {
   }
   return JSON.stringify(error.meta ?? {}).includes(field);
 }
+
+/** ¿El error es "registro no encontrado" (P2025), p. ej. un `update` sin fila que coincida? */
+export function isRecordNotFound(error: unknown): boolean {
+  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025';
+}

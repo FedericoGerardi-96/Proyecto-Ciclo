@@ -6,6 +6,8 @@ import { AppConfig } from './config/app-config.service.js';
 import { ConfigModule } from './config/config.module.js';
 import { AUTH_RATE_LIMIT_KEY } from './modules/auth/auth.decorators.js';
 import { AuthModule } from './modules/auth/auth.module.js';
+import { CustomersModule } from './modules/customers/customers.module.js';
+import { EquipmentModule } from './modules/equipment/equipment.module.js';
 import { SessionAuthGuard } from './modules/auth/session-auth.guard.js';
 import { HealthModule } from './modules/health/health.module.js';
 import { TenancyModule } from './modules/tenancy/tenancy.module.js';
@@ -41,6 +43,8 @@ const MINUTE = 60_000;
     AuthModule,
     TenancyModule,
     TenantsModule,
+    CustomersModule,
+    EquipmentModule,
   ],
   providers: [
     // Orden de ejecución: origen → rate limit → sesión → empresa y rol.
