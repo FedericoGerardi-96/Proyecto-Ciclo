@@ -82,9 +82,17 @@ describe('TenantShellPage', () => {
     const el = await enterAs('COORDINATOR', '/climasur');
     const [desktop, mobile] = [...el.querySelectorAll('nav[aria-label="Secciones"]')];
     const labels = (nav: Element | undefined) => [...nav!.querySelectorAll('a')].map((a) => a.textContent!.trim());
-    expect(labels(desktop)).toEqual(['Inicio', 'Miembros']);
+    expect(labels(desktop)).toEqual(['Inicio', 'Clientes', 'Equipos', 'Miembros']);
     // En celular, Miembros va dentro de «Más».
-    expect(labels(mobile)).toEqual(['Inicio', 'Más']);
+    expect(labels(mobile)).toEqual(['Inicio', 'Clientes', 'Equipos', 'Más']);
+  });
+
+  it('no muestra Clientes ni Equipos a un técnico', async () => {
+    const el = await enterAs('TECHNICIAN', '/climasur');
+    const [desktop] = [...el.querySelectorAll('nav[aria-label="Secciones"]')];
+    const labels = [...desktop!.querySelectorAll('a')].map((a) => a.textContent!.trim());
+    expect(labels).not.toContain('Clientes');
+    expect(labels).not.toContain('Equipos');
   });
 
   it('muestra la sección si el rol puede verla', async () => {
