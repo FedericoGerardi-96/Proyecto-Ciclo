@@ -1,0 +1,251 @@
+<div class="flex flex-wrap items-end justify-between gap-4">
+  <div class="flex flex-col gap-1">
+    <h1 class="m-0 text-2xl leading-tight font-bold tracking-[-0.02em] lg:text-[28px]">Clientes</h1>
+    @if (allTotal() !== null) {
+      <p class="m-0 text-[15px] text-muted">
+        {{ allTotal() === 1 ? '1 cliente' : allTotal() + ' clientes' }}
+      </p>
+    }
+  </div>
+  @if (state() !== 'empty') {
+    <a [routerLink]="link('nuevo')" class="btn btn-primary focus-ring w-full sm:w-auto">
+      <ciclo-icon name="plus" [size]="18" />Nuevo cliente
+    </a>
+  }
+</div>
+
+@if (state() !== 'empty') {
+  <div role="search" class="flex flex-col gap-1.5">
+    <label for="buscar" class="text-sm font-medium">Buscar clientes</label>
+    <div class="relative">
+      <ciclo-icon
+        name="search"
+        class="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-muted"
+      />
+      <input
+        id="buscar"
+        class="field pr-12! pl-11!"
+        type="search"
+        autocomplete="off"
+        placeholder="Por ejemplo: espiga avellaneda"
+        aria-describedby="buscar-ayuda"
+        [value]="search.text()"
+        (input)="search.input($any($event.target).value)"
+      />
+      @if (search.text()) {
+        <button
+          type="button"
+          class="focus-ring absolute top-0.5 right-0.5 bottom-0.5 flex w-11 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent text-muted"
+          aria-label="Borrar búsqueda"
+          (click)="search.clear()"
+        >
+          <ciclo-icon name="x" [size]="18" />
+        </button>
+      }
+    </div>
+    <p id="buscar-ayuda" class="m-0 text-sm text-muted">
+      Nombre, teléfono, email o dirección. No importan las mayúsculas ni los acentos.
+    </p>
+  </div>
+}
+
+@switch (state()) {
+  @case ('loading') {
+    <ciclo-loading text="Cargando clientes…" />
+  }
+  @case ('error') {
+    <ciclo-load-error
+      title="No pudimos cargar la lista"
+      text="Revisá la conexión a internet y volvé a intentar. Lo que escribiste en el buscador se mantiene."
+      (retry)="customers.reload()"
+    />
+  }
+  @case ('empty') {
+    <div
+      class="flex flex-col items-center gap-3 rounded-xl border border-line bg-surface px-6 py-10 text-center"
+    >
+      <span
+        aria-hidden="true"
+        class="flex size-16 items-center justify-center rounded-full bg-primary-subtle text-primary-ink"
+      >
+        <ciclo-icon name="briefcase" [size]="28" [stroke]="1.75" />
+      </span>
+      <h2 class="m-0 text-lg font-semibold">Todavía no cargaste clientes</h2>
+      <p class="m-0 max-w-[420px] text-[15px] leading-[22px] text-muted">
+        Cargá el primero con su domicilio y sus equipos. Alcanza con el nombre: lo demás lo
+        completás cuando lo tengas.
+      </p>
+      <a [routerLink]="link('nuevo')" class="btn btn-primary focus-ring mt-2"
+        ><ciclo-icon name="plus" [size]="18" />Cargar el primer cliente</a
+      >
+    </div>
+  }
+  @case ('none') {
+    <div
+      role="status"
+      class="flex flex-col items-center gap-3 rounded-xl border border-line bg-surface px-6 py-10 text-center"
+    >
+      <span
+        aria-hidden="true"
+        class="flex size-16 items-center justify-center rounded-full bg-surface-muted text-ink-soft"
+      >
+        <ciclo-icon name="search" [size]="28" [stroke]="1.75" />
+      </span>
+      <h2 class="m-0 text-lg font-semibold">No encontramos clientes para «{{ term() }}»</h2>
+      <p class="m-0 max-w-[440px] text-[15px] leading-[22px] text-muted">
+        Revisá cómo está escrito o probá con menos palabras: el teléfono o la calle también sirven.
+      </p>
+      <div class="mt-2 flex flex-wrap justify-center gap-3">
+        <button type="button" class="btn btn-primary focus-ring" (click)="createWithName()">
+          <ciclo-icon name="plus" [size]="18" />Crear el cliente «{{ term() }}»
+        </button>
+        <button type="button" class="btn btn-secondary focus-ring" (click)="search.clear()">
+          Limpiar búsqueda
+        </button>
+      </div>
+    </div>
+  }
+  @case ('rows') {
+    <p role="status" class="m-0 -mb-2 text-sm text-muted">{{ countText() }}</p>
+
+    <!-- Escritorio: tabla -->
+    <div class="hidden overflow-x-auto rounded-xl border border-line bg-surface xl:block">
+      <table class="w-full min-w-[720px] border-collapse text-[15px]">
+        <caption class="sr-only">
+          Clientes de
+          {{
+            tenant()?.name
+          }}
+        </caption>
+        <thead>
+          <tr class="bg-canvas text-left">
+            <th
+              scope="col"
+              class="border-b border-line px-5 py-3 text-[13px] font-semibold text-muted"
+            >
+              Cliente
+            </th>
+            <th
+              scope="col"
+              class="border-b border-line px-5 py-3 text-[13px] font-semibold text-muted"
+            >
+              Contacto
+            </th>
+            <th
+              scope="col"
+              class="border-b border-line px-5 py-3 text-[13px] font-semibold text-muted"
+            >
+              Sedes
+            </th>
+            <th scope="col" class="w-12 border-b border-line px-5 py-3">
+              <span class="sr-only">Abrir</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (c of rows(); track c.id) {
+            <tr class="relative hover:bg-canvas">
+              <th
+                scope="row"
+                class="border-b border-surface-muted px-5 py-3.5 text-left font-normal"
+              >
+                <span class="flex items-center gap-3">
+                  <span
+                    aria-hidden="true"
+                    class="flex size-9 flex-none items-center justify-center rounded-lg bg-surface-muted text-ink-soft"
+                  >
+                    <ciclo-icon [name]="c.icon" [size]="18" />
+                  </span>
+                  <span class="flex flex-col">
+                    <!-- El link cubre toda la fila (after:inset-0) -->
+                    <a
+                      [routerLink]="link(c.id)"
+                      class="focus-ring rounded font-semibold text-ink no-underline after:absolute after:inset-0"
+                      >{{ c.displayName }}</a
+                    >
+                    <span class="text-[13px] text-muted">{{ c.typeLabel }}</span>
+                  </span>
+                </span>
+              </th>
+              <td class="border-b border-surface-muted px-5 py-3.5">
+                <span class="flex flex-col">
+                  <span [class]="c.contactName ? 'text-ink' : 'text-muted'">{{ c.contact }}</span>
+                  <span class="text-[13px] text-muted tabular-nums">{{ c.phone }}</span>
+                </span>
+              </td>
+              <td class="border-b border-surface-muted px-5 py-3.5">
+                <span class="flex flex-col">
+                  <span>{{ c.sitesText }}</span>
+                  <span class="text-[13px] text-muted">{{ c.localities }}</span>
+                </span>
+              </td>
+              <td class="border-b border-surface-muted px-5 py-3.5 text-muted">
+                <ciclo-icon name="chevronRight" [size]="18" />
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Celular: tarjetas -->
+    <ul class="m-0 flex list-none flex-col gap-3 p-0 xl:hidden" aria-label="Clientes">
+      @for (c of rows(); track c.id) {
+        <li>
+          <a
+            [routerLink]="link(c.id)"
+            class="focus-ring flex items-center gap-3 rounded-xl border border-line bg-surface p-4 text-ink no-underline"
+          >
+            <span class="flex min-w-0 flex-1 flex-col gap-1">
+              <span class="flex flex-wrap items-center gap-2">
+                <span class="text-base font-semibold">{{ c.displayName }}</span>
+                <span class="chip border-line bg-canvas text-ink-soft"
+                  ><ciclo-icon [name]="c.icon" [size]="14" />{{ c.typeLabel }}</span
+                >
+              </span>
+              <span class="text-sm text-ink-soft">{{ c.contactLine }}</span>
+              <span class="text-sm text-muted">{{ c.sitesText }} · {{ c.localities }}</span>
+            </span>
+            <ciclo-icon name="chevronRight" [size]="18" class="text-muted" />
+          </a>
+        </li>
+      }
+    </ul>
+
+    @if (paging(); as p) {
+      <nav
+        aria-label="Páginas"
+        class="flex flex-wrap items-center justify-between gap-3 text-sm text-muted"
+      >
+        <span
+          >Mostrando <strong class="font-semibold text-ink tabular-nums">{{ p.range }}</strong> de
+          <strong class="font-semibold text-ink tabular-nums">{{ p.total }}</strong></span
+        >
+        @if (p.prev || p.next) {
+          <span class="flex gap-2">
+            @if (p.prev) {
+              <a
+                [routerLink]="[]"
+                [queryParams]="{ pagina: p.prev === '1' ? null : p.prev }"
+                queryParamsHandling="merge"
+                class="btn btn-secondary focus-ring"
+              >
+                <ciclo-icon name="chevronLeft" [size]="18" />Anterior
+              </a>
+            }
+            @if (p.next) {
+              <a
+                [routerLink]="[]"
+                [queryParams]="{ pagina: p.next }"
+                queryParamsHandling="merge"
+                class="btn btn-secondary focus-ring"
+              >
+                Siguiente<ciclo-icon name="chevronRight" [size]="18" />
+              </a>
+            }
+          </span>
+        }
+      </nav>
+    }
+  }
+}

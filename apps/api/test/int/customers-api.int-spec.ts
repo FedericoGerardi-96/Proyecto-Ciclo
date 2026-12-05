@@ -182,7 +182,7 @@ describe('Clientes, sedes y equipos: API (integración con PostgreSQL)', () => {
       const first = await api().get('/customers?pageSize=10').expect(200);
       expect(first.body).toMatchObject({ page: 1, pageSize: 10, total: 25 });
       expect(first.body.items).toHaveLength(10);
-      expect(first.body.items[0]).toMatchObject({ displayName: 'Cliente 01', siteCount: 0 });
+      expect(first.body.items[0]).toMatchObject({ displayName: 'Cliente 01', siteCount: 0, localities: [] });
 
       const last = await api().get('/customers?page=3&pageSize=10').expect(200);
       expect(last.body.items.map((c: { displayName: string }) => c.displayName)).toEqual([
@@ -219,6 +219,10 @@ describe('Clientes, sedes y equipos: API (integración con PostgreSQL)', () => {
       expect(await names('avellaneda espiga')).toEqual(['Panadería La Espiga']);
       expect(await names('cordoba')).toEqual(['Estudio Contable']);
       expect(await names('inexistente')).toEqual([]);
+
+      // El listado trae las localidades de las sedes, para reconocer al cliente.
+      const [espiga] = (await api().get('/customers?search=espiga').expect(200)).body.items;
+      expect(espiga).toMatchObject({ siteCount: 1, localities: ['Avellaneda'] });
     });
 
     it('los comodines de LIKE se buscan literalmente', async () => {

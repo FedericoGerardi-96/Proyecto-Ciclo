@@ -75,6 +75,11 @@
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
   }
+
+  /* Los buscadores tienen su propio botón «Borrar búsqueda»: sin la ✕ del navegador. */
+  input[type='search']::-webkit-search-cancel-button {
+    appearance: none;
+  }
 }
 
 @layer components {

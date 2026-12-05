@@ -1,0 +1,252 @@
+<ciclo-crumbs [items]="crumbs()" />
+
+@switch (loadState()) {
+  @case ('loading') {
+    <ciclo-loading text="Cargando el cliente…" />
+  }
+  @case ('error') {
+    <ciclo-load-error title="No pudimos cargar el cliente" (retry)="customer.reload()" />
+  }
+  @case ('not-found') {
+    <ciclo-not-found title="No encontramos este cliente">
+      <a [routerLink]="base('clientes')" class="btn btn-primary focus-ring mt-2">Ver clientes</a>
+    </ciclo-not-found>
+  }
+  @case ('ready') {
+    <form
+      class="flex max-w-[760px] flex-col gap-6"
+      [formGroup]="form"
+      (ngSubmit)="save()"
+      aria-labelledby="fm-title"
+      novalidate
+    >
+      <div class="flex flex-col gap-1.5">
+        <h1
+          id="fm-title"
+          class="m-0 text-2xl leading-tight font-bold tracking-[-0.02em] lg:text-[28px]"
+        >
+          {{ editing() ? 'Editar cliente' : 'Nuevo cliente' }}
+        </h1>
+        <p class="m-0 text-[15px] leading-[22px] text-muted">
+          @if (editing()) {
+            {{ customer.hasValue() ? customer.value().displayName : '' }}
+          } @else {
+            Solo el tipo y el nombre son obligatorios. Si ya sabés el domicilio, cargalo abajo.
+          }
+        </p>
+      </div>
+
+      @if (networkError() || errors().length > 0) {
+        <ciclo-error-summary
+          [errors]="errors()"
+          [network]="networkError() && errors().length === 0"
+        />
+      }
+
+      <section class="flex flex-col gap-5 rounded-xl border border-line bg-surface p-5 lg:p-6">
+        <fieldset
+          id="f-type"
+          class="m-0 flex flex-col gap-2 border-0 p-0"
+          [attr.aria-describedby]="error('f-type') ? 'e-type' : null"
+        >
+          <legend class="mb-2 p-0 text-sm font-medium">
+            Tipo de cliente <span class="text-xs font-semibold text-muted">· Obligatorio</span>
+          </legend>
+          <div class="grid gap-3 sm:grid-cols-2">
+            @for (t of types; track t.value) {
+              <label
+                class="flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border bg-surface p-3.5 has-[:checked]:border-2 has-[:checked]:border-primary has-[:checked]:bg-primary-subtle has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus"
+                [class]="error('f-type') ? 'border-danger' : 'border-line-strong'"
+              >
+                <input
+                  type="radio"
+                  class="mt-1 size-4 accent-[var(--brand-ink)]"
+                  formControlName="type"
+                  [value]="t.value"
+                />
+                <span class="flex flex-col gap-0.5">
+                  <span class="flex items-center gap-1.5 text-[15px] font-semibold"
+                    ><ciclo-icon [name]="t.icon" [size]="16" />{{ t.label }}</span
+                  >
+                  <span class="text-sm text-muted">{{ t.hint }}</span>
+                </span>
+              </label>
+            }
+          </div>
+          @if (error('f-type'); as e) {
+            <p id="e-type" class="m-0 flex items-center gap-1.5 text-sm font-medium text-danger">
+              <ciclo-icon name="alert" [size]="16" [stroke]="2.25" />{{ e }}
+            </p>
+          }
+        </fieldset>
+
+        <div class="flex flex-col gap-1.5">
+          <label for="f-name" class="text-sm font-medium"
+            >{{ nameLabel() }}
+            <span class="text-xs font-semibold text-muted">· Obligatorio</span></label
+          >
+          <input
+            id="f-name"
+            class="field"
+            autocomplete="off"
+            maxlength="160"
+            [placeholder]="type() === 'BUSINESS' ? 'Panadería La Espiga' : 'Juan Pérez'"
+            formControlName="displayName"
+            [readOnly]="saving()"
+            [attr.aria-invalid]="error('f-name') ? true : null"
+            [attr.aria-describedby]="error('f-name') ? 'e-name' : null"
+          />
+          @if (error('f-name'); as e) {
+            <p id="e-name" class="m-0 flex items-center gap-1.5 text-sm font-medium text-danger">
+              <ciclo-icon name="alert" [size]="16" [stroke]="2.25" />{{ e }}
+            </p>
+          }
+        </div>
+
+        <fieldset class="m-0 flex flex-col gap-4 border-0 p-0">
+          <legend class="mb-3 p-0 text-sm font-semibold">
+            Contacto <span class="font-normal text-muted">(opcional)</span>
+          </legend>
+          @if (type() === 'BUSINESS') {
+            <div class="flex flex-col gap-1.5">
+              <label for="f-contact" class="text-sm font-medium">Nombre de contacto</label>
+              <input
+                id="f-contact"
+                class="field"
+                autocomplete="off"
+                maxlength="120"
+                formControlName="contactName"
+                [readOnly]="saving()"
+                [attr.aria-invalid]="error('f-contact') ? true : null"
+                aria-describedby="h-contact"
+              />
+              <p id="h-contact" class="m-0 text-sm text-muted">
+                Con quién hablás, por ejemplo la encargada o el administrador.
+              </p>
+            </div>
+          }
+          <div class="grid gap-4 sm:grid-cols-2">
+            <div class="flex flex-col gap-1.5">
+              <label for="f-phone" class="text-sm font-medium">Teléfono</label>
+              <input
+                id="f-phone"
+                class="field"
+                type="tel"
+                inputmode="tel"
+                autocomplete="off"
+                placeholder="+54 11 5555-0000"
+                formControlName="contactPhone"
+                [readOnly]="saving()"
+                [attr.aria-invalid]="error('f-phone') ? true : null"
+                [attr.aria-describedby]="error('f-phone') ? 'e-phone' : null"
+              />
+              @if (error('f-phone'); as e) {
+                <p
+                  id="e-phone"
+                  class="m-0 flex items-center gap-1.5 text-sm font-medium text-danger"
+                >
+                  <ciclo-icon name="alert" [size]="16" [stroke]="2.25" />{{ e }}
+                </p>
+              }
+            </div>
+            <div class="flex flex-col gap-1.5">
+              <label for="f-email" class="text-sm font-medium">Email</label>
+              <input
+                id="f-email"
+                class="field"
+                type="email"
+                inputmode="email"
+                autocomplete="off"
+                formControlName="contactEmail"
+                [readOnly]="saving()"
+                [attr.aria-invalid]="error('f-email') ? true : null"
+                [attr.aria-describedby]="error('f-email') ? 'e-email' : null"
+              />
+              @if (error('f-email'); as e) {
+                <p
+                  id="e-email"
+                  class="m-0 flex items-center gap-1.5 text-sm font-medium text-danger"
+                >
+                  <ciclo-icon name="alert" [size]="16" [stroke]="2.25" />{{ e }}
+                </p>
+              }
+            </div>
+          </div>
+        </fieldset>
+
+        <div class="flex flex-col gap-1.5">
+          <div class="flex items-baseline justify-between gap-3">
+            <label for="f-notes" class="text-sm font-medium"
+              >Observaciones <span class="font-normal text-muted">(opcional)</span></label
+            >
+            <span aria-hidden="true" class="text-xs text-muted tabular-nums"
+              >{{ notesCount() }} / 2000</span
+            >
+          </div>
+          <textarea
+            id="f-notes"
+            class="field min-h-24! py-3!"
+            rows="3"
+            maxlength="2000"
+            placeholder="Por ejemplo: prefiere que lo llamen después de las 14."
+            formControlName="notes"
+            [readOnly]="saving()"
+          ></textarea>
+        </div>
+      </section>
+
+      @if (!editing()) {
+        <section
+          class="flex flex-col gap-5 rounded-xl border border-line bg-surface p-5 lg:p-6"
+          aria-labelledby="sede-titulo"
+        >
+          <div class="flex flex-wrap items-start justify-between gap-3">
+            <div class="flex flex-col gap-1">
+              <h2 id="sede-titulo" class="m-0 text-base font-semibold">
+                Primera sede <span class="font-normal text-muted">(opcional)</span>
+              </h2>
+              <p class="m-0 text-sm text-muted">
+                {{
+                  siteOpen()
+                    ? 'Si la completás, calle y número y localidad son obligatorias.'
+                    : 'La podés agregar después desde la ficha del cliente.'
+                }}
+              </p>
+            </div>
+            <button
+              type="button"
+              class="btn btn-secondary focus-ring"
+              [attr.aria-expanded]="siteOpen()"
+              aria-controls="sede-campos"
+              (click)="siteOpen.set(!siteOpen())"
+            >
+              {{ siteOpen() ? 'Cargar después' : 'Cargar ahora' }}
+              <ciclo-icon name="chevronDown" [size]="18" [class.rotate-180]="siteOpen()" />
+            </button>
+          </div>
+          @if (siteOpen()) {
+            <ciclo-site-fields
+              id="sede-campos"
+              [group]="form.controls.site"
+              [showErrors]="submitted() && siteActive()"
+              [readonly]="saving()"
+            />
+          }
+        </section>
+      }
+
+      <div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+        <a [routerLink]="cancelLink()" class="btn btn-secondary focus-ring">Cancelar</a>
+        @if (saving()) {
+          <button type="submit" class="btn btn-primary focus-ring" aria-busy="true">
+            <ciclo-icon name="spinner" [size]="18" [stroke]="2.5" class="spin" />Guardando…
+          </button>
+        } @else {
+          <button type="submit" class="btn btn-primary focus-ring">
+            {{ editing() ? 'Guardar cambios' : 'Guardar cliente' }}
+          </button>
+        }
+      </div>
+    </form>
+  }
+}

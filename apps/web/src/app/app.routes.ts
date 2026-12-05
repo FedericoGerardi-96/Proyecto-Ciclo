@@ -39,6 +39,74 @@ export const routes: Routes = [
         loadComponent: () => import('./features/home/home.page').then((m) => m.HomePage),
       },
       {
+        // Clientes y sus sedes (Hito 2). La API exige propietario o coordinador.
+        path: 'clientes',
+        data: { [ROUTE_ROLES]: MANAGERS },
+        children: [
+          {
+            path: '',
+            title: 'Clientes · Ciclo',
+            loadComponent: () => import('./features/business/customers/customers-list.page').then((m) => m.CustomersListPage),
+          },
+          {
+            path: 'nuevo',
+            title: 'Nuevo cliente · Ciclo',
+            loadComponent: () => import('./features/business/customers/customer-form.page').then((m) => m.CustomerFormPage),
+          },
+          {
+            path: ':customerId',
+            title: 'Cliente · Ciclo',
+            loadComponent: () => import('./features/business/customers/customer.page').then((m) => m.CustomerPage),
+          },
+          {
+            path: ':customerId/editar',
+            title: 'Editar cliente · Ciclo',
+            loadComponent: () => import('./features/business/customers/customer-form.page').then((m) => m.CustomerFormPage),
+          },
+          {
+            path: ':customerId/sedes/nueva',
+            title: 'Nueva sede · Ciclo',
+            loadComponent: () => import('./features/business/sites/site-form.page').then((m) => m.SiteFormPage),
+          },
+          {
+            path: ':customerId/sedes/:siteId',
+            title: 'Sede · Ciclo',
+            loadComponent: () => import('./features/business/sites/site.page').then((m) => m.SitePage),
+          },
+          {
+            path: ':customerId/sedes/:siteId/editar',
+            title: 'Editar sede · Ciclo',
+            loadComponent: () => import('./features/business/sites/site-form.page').then((m) => m.SiteFormPage),
+          },
+        ],
+      },
+      {
+        path: 'equipos',
+        data: { [ROUTE_ROLES]: MANAGERS },
+        children: [
+          {
+            path: '',
+            title: 'Equipos · Ciclo',
+            loadComponent: () => import('./features/business/equipment/equipment-list.page').then((m) => m.EquipmentListPage),
+          },
+          {
+            path: 'nuevo',
+            title: 'Nuevo equipo · Ciclo',
+            loadComponent: () => import('./features/business/equipment/equipment-form.page').then((m) => m.EquipmentFormPage),
+          },
+          {
+            path: ':equipmentId',
+            title: 'Equipo · Ciclo',
+            loadComponent: () => import('./features/business/equipment/equipment.page').then((m) => m.EquipmentPage),
+          },
+          {
+            path: ':equipmentId/editar',
+            title: 'Editar equipo · Ciclo',
+            loadComponent: () => import('./features/business/equipment/equipment-form.page').then((m) => m.EquipmentFormPage),
+          },
+        ],
+      },
+      {
         path: 'miembros',
         title: 'Miembros · Ciclo',
         data: { [ROUTE_ROLES]: MANAGERS },

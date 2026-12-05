@@ -54,7 +54,10 @@ equipment       (id, tenant_id, customer_site_id, type, brand?, model?, serial_n
    - **Permisos en la web:** cada sección declara sus roles en `data.roles`; si alguien entra por link directo a una sección que su rol no ve, el shell muestra «No tenés permiso». La API valida igual en cada request.
    - **Contraste con cualquier color:** además de `--brand` y `--brand-contrast`, la web calcula `--brand-ink` (el color de marca oscurecido lo justo para 4.5:1 sobre el fondo suave de marca) y lo usa para texto y enlaces. Así un color claro, que la API acepta, no deja ilegible el menú.
    - `registro` pasa a ser un slug reservado en la API (la ruta fija de la web taparía a esa empresa).
-4. **Pantallas de clientes y equipos**: listado con búsqueda, ficha de cliente con sedes, alta/edición de equipo y ficha del equipo con historial vacío. Responsive. Requiere diseño (Claude Design).
+4. ✅ **Pantallas de clientes y equipos** (04/12/2026), según el diseño «Ciclo · Gestión»: listados de clientes y de equipos con búsqueda (el texto, el filtro de tipo y la página quedan en la URL), ficha de cliente con sus sedes y equipos, ficha de sede (cómo llegar, copiar dirección, indicaciones de acceso), ficha de equipo con historial vacío, y altas/ediciones de cliente (con primera sede opcional), sede y equipo (con cambio de sede y «Guardar y cargar otro»). Tabla en pantallas anchas y tarjetas en celular y tablet. 21 tests unitarios nuevos.
+   - **Localidades en el listado de clientes:** `GET /customers` suma `localities` (las localidades de sus sedes, sin repetir y en orden de alta) para mostrar dónde está cada cliente sin abrir la ficha.
+   - **Avisos de confirmación:** «Cliente creado.», «Equipo agregado a la sede.», etc. aparecen arriba de la pantalla a la que se vuelve después de guardar (`FlashService`).
+   - **Equipos de un cliente:** la ficha los pide con `GET /equipment?customerId=&pageSize=100` y los agrupa por sede. **Límite conocido:** las fichas de cliente y de sede muestran hasta 100 equipos (el contador de cada sede sí es exacto); para más, se usa el listado de Equipos con búsqueda. Alcanza para las empresas objetivo; se pagina si aparece un caso real.
 
 ## 6. Criterios de aceptación del hito
 

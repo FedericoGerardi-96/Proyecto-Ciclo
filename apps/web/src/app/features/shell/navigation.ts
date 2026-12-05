@@ -18,13 +18,16 @@ export interface NavItem {
 
 /**
  * Navegación por rol (diseño «Estructura e inicio» y nota de navegación):
- * - Técnico: Inicio (+ Cuenta).
- * - Coordinador: Inicio y Miembros.
+ * - Técnico: Inicio (+ Cuenta). No ve clientes ni equipos.
+ * - Coordinador: Inicio, Clientes, Equipos y Miembros.
  * - Propietario: lo mismo + Configuración.
+ * En celular, la barra inferior lleva Inicio, Clientes y Equipos; el resto va en «Más».
  * La API valida los permisos en cada request; esto solo ordena la interfaz.
  */
 export const NAV_ITEMS: readonly NavItem[] = [
   { label: 'Inicio', icon: 'home', path: '', roles: ['OWNER', 'COORDINATOR', 'TECHNICIAN'], mobileBar: true },
+  { label: 'Clientes', icon: 'briefcase', path: 'clientes', roles: MANAGERS, mobileBar: true },
+  { label: 'Equipos', icon: 'ac', path: 'equipos', roles: MANAGERS, mobileBar: true },
   { label: 'Miembros', icon: 'users', path: 'miembros', roles: MANAGERS, mobileBar: false },
   { label: 'Configuración', icon: 'sliders', path: 'configuracion', roles: ['OWNER'], mobileBar: false },
 ];

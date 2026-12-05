@@ -1,0 +1,212 @@
+<ciclo-crumbs [items]="crumbs()" />
+
+@switch (state()) {
+  @case ('loading') {
+    <ciclo-loading text="Cargando el cliente…" />
+  }
+  @case ('error') {
+    <ciclo-load-error title="No pudimos cargar el cliente" (retry)="reload()" />
+  }
+  @case ('not-found') {
+    <ciclo-not-found title="No encontramos este cliente">
+      <a [routerLink]="base('clientes')" class="btn btn-primary focus-ring mt-2">Ver clientes</a>
+    </ciclo-not-found>
+  }
+  @case ('ready') {
+    @if (view(); as c) {
+      <div class="flex flex-wrap items-start justify-between gap-4">
+        <div class="flex items-center gap-3.5">
+          <span
+            aria-hidden="true"
+            class="flex size-12 flex-none items-center justify-center rounded-xl bg-primary-subtle text-primary-ink"
+          >
+            <ciclo-icon [name]="c.icon" [size]="24" />
+          </span>
+          <div class="flex flex-col gap-0.5">
+            <h1 class="m-0 text-2xl leading-tight font-bold tracking-[-0.02em] lg:text-[28px]">
+              {{ c.displayName }}
+            </h1>
+            <span class="text-[15px] text-muted">{{ c.typeLabel }} · {{ c.sitesText }}</span>
+          </div>
+        </div>
+        <div class="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+          <a [routerLink]="base('clientes', c.id, 'editar')" class="btn btn-secondary focus-ring"
+            ><ciclo-icon name="pencil" [size]="18" />Editar cliente</a
+          >
+          <a
+            [routerLink]="base('clientes', c.id, 'sedes', 'nueva')"
+            class="btn btn-primary focus-ring"
+            ><ciclo-icon name="plus" [size]="18" />Agregar sede</a
+          >
+        </div>
+      </div>
+
+      <div class="flex flex-col gap-5 lg:flex-row lg:items-start lg:gap-6">
+        <!-- Contacto y observaciones -->
+        <aside class="flex flex-col gap-4 lg:w-[320px] lg:flex-none">
+          <section
+            aria-labelledby="cf-contacto"
+            class="flex flex-col gap-3 rounded-xl border border-line bg-surface p-5"
+          >
+            <h2 id="cf-contacto" class="m-0 text-base font-semibold">Contacto</h2>
+            @if (c.contactName) {
+              <div class="flex flex-col">
+                <span class="text-[13px] text-muted">Nombre de contacto</span>
+                <span class="text-[15px]">{{ c.contactName }}</span>
+              </div>
+            }
+            @if (c.contactPhone && c.phoneHref) {
+              <a
+                [href]="c.phoneHref"
+                class="focus-ring flex min-h-11 items-center gap-3 rounded-lg border border-line px-3 py-2 text-ink no-underline hover:bg-canvas"
+              >
+                <ciclo-icon name="phone" [size]="18" class="text-primary-ink" />
+                <span class="flex flex-col"
+                  ><span class="text-[13px] text-muted">Llamar</span
+                  ><span class="text-[15px] font-medium tabular-nums">{{
+                    c.contactPhone
+                  }}</span></span
+                >
+              </a>
+            } @else {
+              <div class="flex flex-col">
+                <span class="text-[13px] text-muted">Teléfono</span
+                ><span class="text-[15px] text-muted">Sin dato</span>
+              </div>
+            }
+            @if (c.contactEmail) {
+              <a
+                [href]="'mailto:' + c.contactEmail"
+                class="focus-ring flex min-h-11 items-center gap-3 rounded-lg border border-line px-3 py-2 text-ink no-underline hover:bg-canvas"
+              >
+                <ciclo-icon name="mail" [size]="18" class="text-primary-ink" />
+                <span class="flex min-w-0 flex-col"
+                  ><span class="text-[13px] text-muted">Escribir</span
+                  ><span class="truncate text-[15px] font-medium">{{ c.contactEmail }}</span></span
+                >
+              </a>
+            } @else {
+              <div class="flex flex-col">
+                <span class="text-[13px] text-muted">Email</span
+                ><span class="text-[15px] text-muted">Sin dato</span>
+              </div>
+            }
+          </section>
+          <section
+            aria-labelledby="cf-obs"
+            class="flex flex-col gap-2 rounded-xl border border-line bg-surface p-5"
+          >
+            <h2 id="cf-obs" class="m-0 text-base font-semibold">Observaciones</h2>
+            <p
+              class="m-0 text-[15px] leading-[22px] whitespace-pre-line"
+              [class.text-muted]="!c.notes"
+            >
+              {{ c.notes || 'Sin observaciones.' }}
+            </p>
+          </section>
+        </aside>
+
+        <!-- Sedes -->
+        <section aria-labelledby="cf-sedes" class="flex min-w-0 flex-1 flex-col gap-3">
+          <h2 id="cf-sedes" class="m-0 text-lg font-semibold">
+            Sedes <span class="font-normal text-muted">({{ c.sites.length }})</span>
+          </h2>
+          @for (s of c.sites; track s.id) {
+            <article class="flex flex-col rounded-xl border border-line bg-surface">
+              <div class="flex flex-col gap-3 p-5">
+                <div class="flex items-start gap-3">
+                  <span
+                    aria-hidden="true"
+                    class="flex size-10 flex-none items-center justify-center rounded-lg bg-surface-muted text-ink-soft"
+                  >
+                    <ciclo-icon name="pin" [size]="20" />
+                  </span>
+                  <div class="flex min-w-0 flex-1 flex-col">
+                    <h3 class="m-0 text-base font-semibold">
+                      <a
+                        [routerLink]="base('clientes', c.id, 'sedes', s.id)"
+                        class="focus-ring rounded text-ink underline-offset-2 hover:underline"
+                        >{{ s.title }}</a
+                      >
+                    </h3>
+                    <span class="text-[15px] text-ink-soft">{{ s.line1 }}</span>
+                    <span class="text-sm text-muted">{{ s.line2 }}</span>
+                  </div>
+                  <span class="chip flex-none border-line bg-canvas text-ink-soft">{{
+                    s.countText
+                  }}</span>
+                </div>
+                @if (s.accessNotes) {
+                  <p
+                    class="m-0 flex gap-2 rounded-lg bg-canvas px-3 py-2.5 text-sm leading-5 text-ink-soft"
+                  >
+                    <ciclo-icon name="door" [size]="16" class="mt-0.5 text-muted" />
+                    <span><span class="font-semibold">Acceso:</span> {{ s.accessNotes }}</span>
+                  </p>
+                }
+                @if (s.equipment.length > 0) {
+                  <ul class="m-0 flex list-none flex-col p-0">
+                    @for (e of s.equipment; track e.id) {
+                      <li>
+                        <a
+                          [routerLink]="base('equipos', e.id)"
+                          class="focus-ring -mx-2 flex min-h-11 flex-wrap items-center gap-x-2 gap-y-0.5 rounded-md px-2 py-1.5 text-[15px] text-ink no-underline hover:bg-canvas"
+                        >
+                          <ciclo-icon [name]="e.icon" [size]="16" class="text-muted" />
+                          <span
+                            ><strong class="font-semibold">{{ e.type }}</strong>
+                            @if (e.brand) {
+                              <span class="text-ink-soft">{{ ' ' + e.brand }}</span>
+                            }
+                          </span>
+                          <span class="text-sm text-muted"
+                            >· {{ e.location || 'Sin ubicación' }}</span
+                          >
+                        </a>
+                      </li>
+                    }
+                  </ul>
+                } @else {
+                  <p class="m-0 text-sm text-muted">
+                    Todavía no hay equipos cargados en esta sede.
+                  </p>
+                }
+              </div>
+              <div
+                class="flex flex-wrap items-center justify-between gap-2 border-t border-line px-5 py-3"
+              >
+                <a
+                  [routerLink]="base('clientes', c.id, 'sedes', s.id)"
+                  class="focus-ring inline-flex min-h-11 items-center gap-1 rounded text-[15px] font-semibold text-primary-ink no-underline"
+                >
+                  Ver sede<ciclo-icon name="chevronRight" [size]="16" />
+                </a>
+                <a
+                  [routerLink]="base('equipos', 'nuevo')"
+                  [queryParams]="{ sede: s.id }"
+                  class="btn btn-secondary focus-ring"
+                >
+                  <ciclo-icon name="plus" [size]="18" />Agregar equipo
+                </a>
+              </div>
+            </article>
+          } @empty {
+            <div
+              class="flex flex-col items-start gap-2 rounded-xl border border-dashed border-line-strong bg-surface p-5"
+            >
+              <span class="text-[15px] font-semibold">Este cliente todavía no tiene sedes</span>
+              <span class="text-sm text-muted"
+                >Cargá el domicilio para poder agregarle equipos.</span
+              >
+              <a
+                [routerLink]="base('clientes', c.id, 'sedes', 'nueva')"
+                class="btn btn-primary focus-ring mt-1"
+                ><ciclo-icon name="plus" [size]="18" />Agregar sede</a
+              >
+            </div>
+          }
+        </section>
+      </div>
+    }
+  }
+}

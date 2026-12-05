@@ -1,0 +1,153 @@
+<ciclo-crumbs [items]="crumbs()" />
+
+@switch (state()) {
+  @case ('loading') {
+    <ciclo-loading text="Cargando la sede…" />
+  }
+  @case ('error') {
+    <ciclo-load-error title="No pudimos cargar la sede" (retry)="reload()" />
+  }
+  @case ('not-found') {
+    <ciclo-not-found title="No encontramos esta sede">
+      <a [routerLink]="base('clientes')" class="btn btn-primary focus-ring mt-2">Ver clientes</a>
+    </ciclo-not-found>
+  }
+  @case ('ready') {
+    @if (view(); as s) {
+      <div class="flex flex-wrap items-start justify-between gap-4">
+        <div class="flex flex-col gap-1">
+          <h1 class="m-0 text-2xl leading-tight font-bold tracking-[-0.02em] lg:text-[28px]">
+            {{ s.title }}
+          </h1>
+          <span class="text-[15px] text-muted">
+            Sede de
+            <a
+              [routerLink]="base('clientes', s.customer.id)"
+              class="focus-ring rounded font-semibold text-primary-ink"
+              >{{ s.customer.displayName }}</a
+            >
+          </span>
+        </div>
+        <div class="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+          <a
+            [routerLink]="base('clientes', s.customer.id, 'sedes', s.id, 'editar')"
+            class="btn btn-secondary focus-ring"
+            ><ciclo-icon name="pencil" [size]="18" />Editar sede</a
+          >
+          <a
+            [routerLink]="base('equipos', 'nuevo')"
+            [queryParams]="{ sede: s.id }"
+            class="btn btn-primary focus-ring"
+            ><ciclo-icon name="plus" [size]="18" />Agregar equipo</a
+          >
+        </div>
+      </div>
+
+      <section
+        aria-label="Dirección y acceso"
+        class="flex flex-col overflow-hidden rounded-xl border border-line bg-surface"
+      >
+        <div class="flex flex-wrap items-center justify-between gap-4 p-5">
+          <div class="flex items-start gap-3">
+            <span
+              aria-hidden="true"
+              class="flex size-11 flex-none items-center justify-center rounded-lg bg-primary-subtle text-primary-ink"
+            >
+              <ciclo-icon name="pin" [size]="22" />
+            </span>
+            <address class="flex flex-col not-italic">
+              <span class="text-lg font-semibold">{{ s.line1 }}</span>
+              <span class="text-[15px] text-muted">{{ s.line2 }}</span>
+            </address>
+          </div>
+          <div class="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+            <a
+              [href]="s.mapUrl"
+              target="_blank"
+              rel="noopener"
+              class="btn btn-secondary focus-ring"
+            >
+              <ciclo-icon name="navigate" [size]="18" />Cómo llegar<span class="sr-only">
+                (se abre en otra pestaña)</span
+              >
+            </a>
+            <button type="button" class="btn btn-secondary focus-ring" (click)="copy()">
+              <ciclo-icon [name]="copied() ? 'check' : 'copy'" [size]="18" />{{
+                copied() ? 'Dirección copiada' : 'Copiar dirección'
+              }}
+            </button>
+            <span role="status" class="sr-only">{{ copied() ? 'Dirección copiada' : '' }}</span>
+          </div>
+        </div>
+        <div
+          class="flex gap-3 border-t border-line px-5 py-4"
+          [class]="s.accessNotes ? 'bg-warning-bg' : 'bg-canvas'"
+        >
+          <ciclo-icon name="door" [size]="20" class="mt-0.5 text-ink-soft" />
+          <div class="flex flex-col gap-0.5">
+            <h2 class="m-0 text-[15px] font-semibold">Indicaciones de acceso</h2>
+            <p
+              class="m-0 text-[15px] leading-[22px] whitespace-pre-line"
+              [class.text-muted]="!s.accessNotes"
+            >
+              {{ s.accessNotes || 'Sin indicaciones cargadas. Agregalas desde «Editar sede».' }}
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section aria-labelledby="sf-eq" class="flex flex-col gap-3">
+        <h2 id="sf-eq" class="m-0 text-lg font-semibold">
+          Equipos <span class="font-normal text-muted">({{ s.equipment.length }})</span>
+        </h2>
+        @if (s.equipment.length > 0) {
+          <ul
+            class="m-0 flex list-none flex-col overflow-hidden rounded-xl border border-line bg-surface p-0"
+          >
+            @for (e of s.equipment; track e.id) {
+              <li class="border-b border-surface-muted last:border-b-0">
+                <a
+                  [routerLink]="base('equipos', e.id)"
+                  class="focus-ring flex items-center gap-3 px-5 py-3.5 text-ink no-underline hover:bg-canvas"
+                >
+                  <span
+                    aria-hidden="true"
+                    class="flex size-10 flex-none items-center justify-center rounded-lg bg-surface-muted text-ink-soft"
+                  >
+                    <ciclo-icon [name]="e.icon" [size]="20" />
+                  </span>
+                  <span class="flex min-w-0 flex-1 flex-col">
+                    <span class="text-[15px] font-semibold">{{ e.type }}</span>
+                    <span class="text-sm" [class]="e.hasBrand ? 'text-ink-soft' : 'text-muted'">{{
+                      e.brand
+                    }}</span>
+                    <span class="text-sm text-muted"
+                      >{{ e.location }} · <span class="tabular-nums">{{ e.capacity }}</span></span
+                    >
+                  </span>
+                  <ciclo-icon name="chevronRight" [size]="18" class="text-muted" />
+                </a>
+              </li>
+            }
+          </ul>
+        } @else {
+          <div
+            class="flex flex-col items-start gap-2 rounded-xl border border-dashed border-line-strong bg-surface p-5"
+          >
+            <span class="text-[15px] font-semibold">Todavía no hay equipos en esta sede</span>
+            <span class="text-sm text-muted"
+              >Cargalo aunque falten datos: alcanza con el tipo.</span
+            >
+            <a
+              [routerLink]="base('equipos', 'nuevo')"
+              [queryParams]="{ sede: s.id }"
+              class="btn btn-primary focus-ring mt-1"
+            >
+              <ciclo-icon name="plus" [size]="18" />Agregar equipo
+            </a>
+          </div>
+        }
+      </section>
+    }
+  }
+}
