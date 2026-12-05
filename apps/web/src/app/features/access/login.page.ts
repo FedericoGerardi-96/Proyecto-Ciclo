@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, input, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { apiErrorCode, retryAfterSeconds } from '../../core/api/api';
 import { SessionService } from '../../core/auth/session.service';
 import { CicloLogo } from '../../shared/ui/ciclo-logo';
@@ -14,7 +14,7 @@ type LoginError = 'credentials' | 'network' | null;
  */
 @Component({
   selector: 'ciclo-login-page',
-  imports: [ReactiveFormsModule, CicloLogo],
+  imports: [ReactiveFormsModule, RouterLink, CicloLogo],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './login.page.html',
 })
@@ -50,6 +50,9 @@ export class LoginPage {
 
   constructor() {
     inject(DestroyRef).onDestroy(() => clearInterval(this.timer));
+    // Desde el registro («Ya existe una cuenta con ese email») llega el email en el estado de la navegación.
+    const email: unknown = this.router.currentNavigation()?.extras.state?.['email'];
+    if (typeof email === 'string') this.form.controls.email.setValue(email);
   }
 
   protected fieldInvalid(name: 'email' | 'password'): boolean {

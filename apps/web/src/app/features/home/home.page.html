@@ -1,0 +1,65 @@
+@if (tenant(); as t) {
+  @if (t.role === 'TECHNICIAN') {
+    <div class="flex flex-col gap-1">
+      <p class="m-0 text-sm font-medium text-muted">{{ today }}</p>
+      <h1 class="m-0 text-2xl leading-tight font-bold tracking-[-0.02em] lg:text-[28px]">Mis visitas de hoy</h1>
+    </div>
+    <div class="flex flex-col items-center gap-3 rounded-xl border border-line bg-surface px-6 py-10 text-center">
+      <span aria-hidden="true" class="flex size-16 items-center justify-center rounded-full bg-primary-subtle text-primary-ink">
+        <ciclo-icon name="calendar" [size]="28" [stroke]="1.75" />
+      </span>
+      <h2 class="m-0 text-lg leading-[26px] font-semibold">No tenés visitas asignadas para hoy</h2>
+      <p class="m-0 max-w-[320px] text-[15px] leading-[22px] text-muted">
+        Cuando te asignen una, la vas a ver acá. Si esperabas alguna, consultá con la coordinación.
+      </p>
+    </div>
+  } @else {
+    <div class="flex flex-col gap-1.5">
+      <h1 class="m-0 text-2xl leading-tight font-bold tracking-[-0.02em] lg:text-[28px]">Hola, {{ firstName() }}</h1>
+      <p class="m-0 max-w-[640px] text-base leading-6 text-muted">{{ welcome() }}</p>
+    </div>
+    <div class="flex flex-wrap items-start gap-6">
+      <section aria-labelledby="pasos" class="flex min-w-0 flex-[999_1_420px] flex-col gap-1 rounded-xl border border-line bg-surface p-4 lg:p-6">
+        <h2 id="pasos" class="m-0 mb-2 text-lg leading-[26px] font-semibold">Próximos pasos</h2>
+        <ol class="m-0 flex list-none flex-col p-0">
+          @for (step of steps(); track step.path; let i = $index) {
+            <li class="flex gap-4 border-t border-surface-muted py-4">
+              <span aria-hidden="true" class="flex size-8 flex-none items-center justify-center rounded-full bg-primary-subtle text-sm font-bold text-primary-ink">{{ i + 1 }}</span>
+              <div class="flex min-w-0 flex-1 flex-col items-start gap-1">
+                <h3 class="m-0 text-base leading-6 font-semibold">{{ step.title }}</h3>
+                <p class="m-0 text-[15px] leading-[22px] text-muted">{{ step.text }}</p>
+                <a [routerLink]="['/', t.slug, step.path]" class="focus-ring inline-flex min-h-11 items-center gap-1.5 rounded text-[15px] font-semibold text-primary-ink no-underline">
+                  {{ step.cta }}<ciclo-icon name="arrowRight" [size]="18" />
+                </a>
+              </div>
+            </li>
+          }
+        </ol>
+      </section>
+      <section aria-labelledby="tu-empresa" class="flex min-w-0 flex-[1_1_300px] flex-col gap-4 rounded-xl border border-line bg-surface p-4 lg:p-6">
+        <h2 id="tu-empresa" class="m-0 text-lg leading-[26px] font-semibold">Tu empresa</h2>
+        <div class="flex items-center gap-3">
+          <span aria-hidden="true" class="flex size-12 flex-none items-center justify-center rounded-[10px] bg-primary text-[17px] font-bold text-primary-contrast">{{ initials() }}</span>
+          <div class="flex min-w-0 flex-col">
+            <span class="text-base font-semibold">{{ t.name }}</span>
+            <span class="font-mono text-[13px] text-muted">ciclo.app/{{ t.slug }}</span>
+          </div>
+        </div>
+        <dl class="m-0 flex flex-col gap-2.5 text-sm">
+          <div class="flex items-center gap-2.5">
+            <dt class="flex text-muted"><ciclo-icon name="mail" [size]="16" /><span class="sr-only">Email</span></dt>
+            <dd class="m-0">{{ t.settings.contactEmail ?? 'Sin email de contacto' }}</dd>
+          </div>
+          <div class="flex items-center gap-2.5">
+            <dt class="flex text-muted"><ciclo-icon name="phone" [size]="16" /><span class="sr-only">Teléfono</span></dt>
+            <dd class="m-0">{{ t.settings.contactPhone ?? 'Sin teléfono de contacto' }}</dd>
+          </div>
+          <div class="flex items-center gap-2.5">
+            <dt class="flex text-muted"><ciclo-role-icon [role]="t.role" /><span class="sr-only">Rol</span></dt>
+            <dd class="m-0">Tu rol: {{ roleLabel() }}</dd>
+          </div>
+        </dl>
+      </section>
+    </div>
+  }
+}

@@ -37,6 +37,13 @@ export class TenantContextService {
     }
   }
 
+  /** Datos actualizados de la empresa activa (p. ej. tras guardar la marca). */
+  replace(tenant: CurrentTenant): void {
+    if (tenant.slug !== this.slugState()) return;
+    this.tenantState.set(tenant);
+    this.theme.apply(tenant.settings.primaryColor, tenant.settings.primaryContrastColor);
+  }
+
   /** Sale de la empresa: vuelve la marca neutra de Ciclo. */
   leave(): void {
     this.slugState.set(null);

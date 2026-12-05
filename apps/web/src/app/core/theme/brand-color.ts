@@ -22,3 +22,27 @@ export function contrastRatio(a: string, b: string): number {
 export function contrastTextColor(background: string): '#FFFFFF' | '#000000' {
   return contrastRatio(background, '#FFFFFF') >= contrastRatio(background, '#000000') ? '#FFFFFF' : '#000000';
 }
+
+/** Mezcla `hex` con `other` en la proporción `weight` (0 = `hex`, 1 = `other`), como `color-mix` en sRGB. */
+export function mixColors(hex: string, other: string, weight: number): string {
+  const channel = (c: string, i: number) => parseInt(c.slice(i, i + 2), 16);
+  return `#${[1, 3, 5]
+    .map((i) => Math.round(channel(hex, i) * (1 - weight) + channel(other, i) * weight))
+    .map((v) => v.toString(16).padStart(2, '0'))
+    .join('')
+    .toUpperCase()}`;
+}
+
+/**
+ * Variante del color de marca para texto y enlaces sobre fondos claros: el
+ * mismo color si ya contrasta, o oscurecido lo justo para llegar a 4.5:1 sobre
+ * el fondo suave de marca (10 % del color sobre blanco, el más oscuro donde va).
+ */
+export function brandInkColor(primary: string): string {
+  const subtle = mixColors(primary, '#FFFFFF', 0.9);
+  for (let dark = 0; dark <= 1; dark += 0.05) {
+    const ink = mixColors(primary, '#000000', dark);
+    if (contrastRatio(ink, subtle) >= MIN_TEXT_CONTRAST) return ink;
+  }
+  return '#000000';
+}

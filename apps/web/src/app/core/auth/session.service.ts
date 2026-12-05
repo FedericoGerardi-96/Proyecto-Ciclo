@@ -1,7 +1,7 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { computed, Injectable, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import { API, type Me } from '../api/api';
+import { API, type Me, type Registration } from '../api/api';
 
 /**
  * Sesión del usuario. La autenticación vive en una cookie HttpOnly (ADR-003):
@@ -42,6 +42,18 @@ export class SessionService {
     const me = await firstValueFrom(this.http.post<Me>(`${API}/auth/login`, { email, password }));
     this.state.set(me);
     return me;
+  }
+
+  /** Registra la empresa y su propietario; la API deja la sesión iniciada. */
+  async register(data: Registration): Promise<Me> {
+    const me = await firstValueFrom(this.http.post<Me>(`${API}/auth/register`, data));
+    this.state.set(me);
+    return me;
+  }
+
+  /** Vuelve a consultar `/me` (p. ej. después de cambiar el nombre o el color de la empresa). */
+  async refresh(): Promise<void> {
+    this.state.set(await firstValueFrom(this.http.get<Me>(`${API}/me`)));
   }
 
   async logout(): Promise<void> {

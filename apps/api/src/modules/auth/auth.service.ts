@@ -11,7 +11,7 @@ import { type CreatedSession, type SessionMetadata, SessionsService } from './se
 /** Slugs que chocan con rutas o subdominios propios de la plataforma. */
 const RESERVED_SLUGS = new Set([
   'admin', 'api', 'app', 'auth', 'ciclo', 'docs', 'help', 'login', 'logout',
-  'me', 'register', 'settings', 'soporte', 'static', 'status', 'support', 'www',
+  'me', 'register', 'registro', 'settings', 'soporte', 'static', 'status', 'support', 'www',
 ]);
 
 export interface AuthResult {
