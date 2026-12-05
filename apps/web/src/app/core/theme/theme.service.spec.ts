@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { contrastRatio } from './brand-color';
+import { brandInkColor, contrastRatio, mixColors } from './brand-color';
 import { CICLO_BRAND, initials, safeBrand, ThemeService } from './theme.service';
 
 describe('marca blanca', () => {
@@ -37,6 +37,20 @@ describe('marca blanca', () => {
 
       theme.reset();
       expect(root.getPropertyValue('--brand')).toBe('');
+      expect(root.getPropertyValue('--brand-ink')).toBe('');
+    });
+  });
+
+  describe('brandInkColor', () => {
+    it('deja igual un color que ya contrasta como texto', () => {
+      expect(brandInkColor('#0E7490')).toBe('#0E7490');
+    });
+
+    it('oscurece un color claro hasta 4.5:1 sobre el fondo suave de marca', () => {
+      for (const color of ['#FACC15', '#FDE68A', '#22D3EE', '#FFFFFF']) {
+        const ink = brandInkColor(color);
+        expect(contrastRatio(ink, mixColors(color, '#FFFFFF', 0.9))).toBeGreaterThanOrEqual(4.5);
+      }
     });
   });
 

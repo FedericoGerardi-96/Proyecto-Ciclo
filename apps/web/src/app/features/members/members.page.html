@@ -1,0 +1,95 @@
+<div class="flex flex-col gap-1.5">
+  <h1 class="m-0 text-2xl leading-tight font-bold tracking-[-0.02em] lg:text-[28px]">Miembros</h1>
+  @if (state() === 'ready') {
+    <p class="m-0 text-[15px] leading-[22px] text-muted">{{ summary() }}</p>
+  }
+</div>
+
+@switch (state()) {
+  @case ('loading') {
+    <div class="flex justify-center rounded-xl border border-line bg-surface p-10" role="status">
+      <ciclo-icon name="spinner" [size]="28" [stroke]="2.5" class="spin text-muted" />
+      <span class="sr-only">Cargando miembros…</span>
+    </div>
+  }
+  @case ('error') {
+    <div role="alert" class="flex flex-col items-center gap-3 rounded-xl border border-danger-line bg-surface px-6 py-8 text-center">
+      <span aria-hidden="true" class="flex size-16 items-center justify-center rounded-full bg-danger-bg text-danger">
+        <ciclo-icon name="wifiOff" [size]="28" [stroke]="1.75" />
+      </span>
+      <h2 class="m-0 text-lg leading-[26px] font-semibold text-danger">No pudimos cargar los miembros</h2>
+      <p class="m-0 max-w-[320px] text-[15px] leading-[22px] text-ink-soft">Revisá tu conexión y volvé a intentar.</p>
+      <button type="button" class="btn btn-primary focus-ring mt-2 w-full max-w-[320px]" (click)="load()">
+        <ciclo-icon name="refresh" [size]="18" />Reintentar
+      </button>
+    </div>
+  }
+  @case ('ready') {
+    <!-- Escritorio: tabla -->
+    <div class="hidden overflow-x-auto rounded-xl border border-line bg-surface lg:block">
+      <table class="w-full min-w-[640px] border-collapse text-[15px]">
+        <caption class="sr-only">Miembros de {{ tenant()?.name }}</caption>
+        <thead>
+          <tr class="bg-canvas text-left">
+            <th scope="col" class="border-b border-line px-5 py-3 text-[13px] font-semibold text-muted">Nombre</th>
+            <th scope="col" class="border-b border-line px-5 py-3 text-[13px] font-semibold text-muted">Email</th>
+            <th scope="col" class="border-b border-line px-5 py-3 text-[13px] font-semibold text-muted">Rol</th>
+            <th scope="col" class="border-b border-line px-5 py-3 text-[13px] font-semibold text-muted">Estado</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (m of members(); track m.id) {
+            <tr>
+              <th scope="row" class="border-b border-surface-muted px-5 py-3.5 text-left font-semibold">
+                <span class="flex items-center gap-3">
+                  <span aria-hidden="true" class="flex size-9 flex-none items-center justify-center rounded-full bg-surface-muted text-[13px] font-semibold text-ink-soft">{{ m.initials }}</span>
+                  <span>{{ m.user.displayName }}</span>
+                  @if (m.isMe) {
+                    <span class="rounded border border-line px-1.5 py-px text-xs font-medium text-muted">Vos</span>
+                  }
+                </span>
+              </th>
+              <td class="border-b border-surface-muted px-5 py-3.5 text-ink-soft">{{ m.user.email }}</td>
+              <td class="border-b border-surface-muted px-5 py-3.5">
+                <span class="chip border-line bg-canvas text-ink-soft"><ciclo-role-icon [role]="m.role" />{{ m.roleLabel }}</span>
+              </td>
+              <td class="border-b border-surface-muted px-5 py-3.5">
+                <span class="chip" [class]="m.badge.tone"><ciclo-icon [name]="m.badge.icon" [size]="14" [stroke]="2.25" />{{ m.badge.label }}</span>
+                @if (m.invited) {
+                  <span class="block pt-1 text-xs text-muted">Todavía no aceptó la invitación</span>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Celular: tarjetas -->
+    <ul class="m-0 flex list-none flex-col gap-3 p-0 lg:hidden" [attr.aria-label]="'Miembros de ' + tenant()?.name">
+      @for (m of members(); track m.id) {
+        <li class="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4">
+          <div class="flex items-center gap-3">
+            <span aria-hidden="true" class="flex size-10 flex-none items-center justify-center rounded-full bg-surface-muted text-sm font-semibold text-ink-soft">{{ m.initials }}</span>
+            <div class="flex min-w-0 flex-col">
+              <span class="flex items-center gap-2 text-base font-semibold">
+                {{ m.user.displayName }}
+                @if (m.isMe) {
+                  <span class="rounded border border-line px-1.5 py-px text-xs font-medium text-muted">Vos</span>
+                }
+              </span>
+              <span class="truncate text-sm text-muted">{{ m.user.email }}</span>
+            </div>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <span class="chip border-line bg-canvas text-ink-soft"><ciclo-role-icon [role]="m.role" />{{ m.roleLabel }}</span>
+            <span class="chip" [class]="m.badge.tone"><ciclo-icon [name]="m.badge.icon" [size]="14" [stroke]="2.25" />{{ m.badge.label }}</span>
+          </div>
+          @if (m.invited) {
+            <span class="text-[13px] text-muted">Todavía no aceptó la invitación.</span>
+          }
+        </li>
+      }
+    </ul>
+  }
+}

@@ -1,0 +1,223 @@
+<div class="flex min-h-dvh flex-wrap items-stretch bg-canvas text-ink">
+  <!-- Panel de marca (solo escritorio) -->
+  <aside
+    class="hidden max-w-[560px] flex-[1_1_420px] flex-col justify-between gap-12 bg-ciclo px-14 py-12 text-white lg:flex"
+  >
+    <ciclo-logo tone="light" [size]="28" />
+    <div class="flex flex-col gap-4">
+      <p class="m-0 text-[32px] leading-10 font-bold tracking-[-0.02em]">Creá la cuenta de tu empresa.</p>
+      <p class="m-0 text-base leading-6 text-on-dark-muted">
+        Vas a quedar como propietario. Después podés sumar a tu equipo y elegir el color de tu marca.
+      </p>
+    </div>
+    <div class="flex items-center gap-2">
+      <span class="size-3 rounded-[3px] bg-[#0E7490]"></span>
+      <span class="size-3 rounded-[3px] bg-[#B45309]"></span>
+      <span class="size-3 rounded-[3px] bg-white"></span>
+      <span class="ml-1 text-[13px] text-on-dark-muted">Cada empresa usa Ciclo con su propio color.</span>
+    </div>
+  </aside>
+
+  <main
+    class="flex min-w-0 flex-[999_1_560px] flex-col items-center justify-start gap-8 px-5 pt-6 pb-10 lg:justify-center lg:px-12 lg:py-16"
+  >
+    <ciclo-logo class="w-full lg:hidden!" />
+
+    <form
+      class="flex w-full max-w-[440px] flex-col gap-6"
+      [formGroup]="form"
+      (ngSubmit)="submit()"
+      aria-labelledby="reg-title"
+      novalidate
+    >
+      <div class="flex flex-col gap-2">
+        <h1 id="reg-title" class="m-0 text-[28px] leading-9 font-bold tracking-[-0.02em]">Registrar mi empresa</h1>
+        <p class="m-0 text-[15px] leading-[22px] text-muted">Todos los campos son obligatorios.</p>
+      </div>
+
+      @if (errors().length > 0) {
+        <div id="reg-errors" role="alert" tabindex="-1" class="flex gap-3 rounded-[10px] border border-danger-line bg-danger-bg px-4 py-3.5 outline-none">
+          <ciclo-icon name="alert" class="mt-px flex-none text-danger" />
+          <div class="flex flex-col gap-1">
+            <span class="text-[15px] font-semibold text-danger">
+              {{ errors().length === 1 ? 'Revisá 1 campo para continuar' : 'Revisá ' + errors().length + ' campos para continuar' }}
+            </span>
+            @for (e of errors(); track e.field) {
+              <a
+                [href]="'#reg-' + e.field"
+                class="focus-ring text-sm leading-5 text-ink-soft underline"
+                (click)="$event.preventDefault(); focus(e.field)"
+                >{{ e.text }}</a
+              >
+            }
+          </div>
+        </div>
+      } @else if (networkError()) {
+        <div id="reg-errors" role="alert" tabindex="-1" class="flex gap-3 rounded-[10px] border border-danger-line bg-danger-bg px-4 py-3.5 outline-none">
+          <ciclo-icon name="wifiOff" class="mt-px flex-none text-danger" />
+          <div class="flex flex-col gap-0.5">
+            <span class="text-[15px] font-semibold text-danger">No pudimos conectarnos</span>
+            <span class="text-sm leading-5 text-ink-soft">Revisá tu conexión e intentá de nuevo en unos segundos.</span>
+          </div>
+        </div>
+      }
+
+      <fieldset class="m-0 flex min-w-0 flex-col gap-5 border-0 p-0">
+        <legend class="mb-4 p-0 text-base font-semibold">Tu empresa</legend>
+        <div class="flex flex-col gap-1.5">
+          <label for="reg-companyName" class="text-sm leading-5 font-medium">Nombre de la empresa</label>
+          <input
+            id="reg-companyName"
+            class="field"
+            autocomplete="organization"
+            placeholder="Por ejemplo, ClimaSur Servicios"
+            maxlength="120"
+            formControlName="companyName"
+            (input)="onCompanyName()"
+            [readOnly]="submitting()"
+            [attr.aria-invalid]="invalid('companyName')"
+            [attr.aria-describedby]="invalid('companyName') ? 'reg-companyName-err' : null"
+          />
+          @if (invalid('companyName')) {
+            <p id="reg-companyName-err" class="m-0 text-sm leading-5 font-medium text-danger">{{ message('companyName') }}</p>
+          }
+        </div>
+
+        <div class="flex flex-col gap-1.5">
+          <label for="reg-slug" class="text-sm leading-5 font-medium">Identificador corto</label>
+          <div
+            class="flex overflow-hidden rounded-md border bg-surface focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-focus"
+            [class]="invalid('slug') ? 'border-danger' : 'border-line-strong'"
+          >
+            <span aria-hidden="true" class="flex items-center border-r border-line bg-canvas pr-2.5 pl-3 font-mono text-sm font-medium text-muted">ciclo.app/</span>
+            <input
+              id="reg-slug"
+              class="min-h-12 w-full min-w-0 border-0 bg-transparent px-3 font-mono text-base outline-none"
+              autocapitalize="none"
+              autocomplete="off"
+              spellcheck="false"
+              placeholder="climasur"
+              maxlength="40"
+              [value]="form.controls.slug.value"
+              (input)="onSlug($event)"
+              [readOnly]="submitting()"
+              [attr.aria-invalid]="invalid('slug')"
+              [attr.aria-describedby]="invalid('slug') ? 'reg-slug-err reg-slug-help' : 'reg-slug-help'"
+            />
+          </div>
+          @if (invalid('slug')) {
+            <p id="reg-slug-err" class="m-0 flex items-center gap-1.5 text-sm leading-5 font-medium text-danger">
+              <ciclo-icon name="alert" [size]="16" [stroke]="2.25" />{{ message('slug') }}
+            </p>
+            @if (form.controls.slug.hasError('taken') && suggestions().length > 0) {
+              <div class="flex flex-wrap items-center gap-2 text-sm text-ink-soft">
+                <span>Probá con:</span>
+                @for (s of suggestions(); track s) {
+                  <button
+                    type="button"
+                    class="focus-ring min-h-9 cursor-pointer rounded-full border border-line-strong bg-surface px-3 font-mono text-sm font-medium"
+                    (click)="useSuggestion(s)"
+                  >
+                    {{ s }}
+                  </button>
+                }
+              </div>
+            }
+          }
+          <p id="reg-slug-help" class="m-0 text-sm leading-5 text-muted">
+            Un nombre corto y único para tu empresa: lo usamos en la dirección web que comparte tu equipo. Solo minúsculas,
+            números y guiones.
+          </p>
+        </div>
+      </fieldset>
+
+      <fieldset class="m-0 flex min-w-0 flex-col gap-5 border-0 p-0">
+        <legend class="mb-4 p-0 text-base font-semibold">Tu cuenta</legend>
+        <div class="flex flex-col gap-1.5">
+          <label for="reg-ownerName" class="text-sm leading-5 font-medium">Tu nombre y apellido</label>
+          <input
+            id="reg-ownerName"
+            class="field"
+            autocomplete="name"
+            maxlength="120"
+            formControlName="ownerName"
+            [readOnly]="submitting()"
+            [attr.aria-invalid]="invalid('ownerName')"
+            [attr.aria-describedby]="invalid('ownerName') ? 'reg-ownerName-err' : null"
+          />
+          @if (invalid('ownerName')) {
+            <p id="reg-ownerName-err" class="m-0 text-sm leading-5 font-medium text-danger">{{ message('ownerName') }}</p>
+          }
+        </div>
+
+        <div class="flex flex-col gap-1.5">
+          <label for="reg-email" class="text-sm leading-5 font-medium">Email</label>
+          <input
+            id="reg-email"
+            class="field"
+            type="email"
+            autocomplete="email"
+            inputmode="email"
+            placeholder="nombre@empresa.com"
+            formControlName="email"
+            [readOnly]="submitting()"
+            [attr.aria-invalid]="invalid('email')"
+            [attr.aria-describedby]="invalid('email') ? 'reg-email-err' : null"
+          />
+          @if (invalid('email')) {
+            <p id="reg-email-err" class="m-0 flex items-center gap-1.5 text-sm leading-5 font-medium text-danger">
+              <ciclo-icon name="alert" [size]="16" [stroke]="2.25" />{{ message('email') }}
+            </p>
+            @if (form.controls.email.hasError('taken')) {
+              <a routerLink="/login" [state]="{ email: takenEmail() }" class="focus-ring w-fit text-sm font-semibold text-ink underline">
+                Iniciar sesión con ese email
+              </a>
+            }
+          }
+        </div>
+
+        <div class="flex flex-col gap-1.5">
+          <label for="reg-password" class="text-sm leading-5 font-medium">Contraseña</label>
+          <div class="relative">
+            <input
+              id="reg-password"
+              class="field pr-[52px]!"
+              [type]="showPassword() ? 'text' : 'password'"
+              autocomplete="new-password"
+              formControlName="password"
+              [readOnly]="submitting()"
+              [attr.aria-invalid]="invalid('password')"
+              [attr.aria-describedby]="invalid('password') ? 'reg-password-err reg-password-help' : 'reg-password-help'"
+            />
+            <button
+              type="button"
+              class="focus-ring absolute top-0.5 right-0.5 bottom-0.5 flex w-11 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent text-muted"
+              [attr.aria-label]="showPassword() ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+              [attr.aria-pressed]="showPassword()"
+              (click)="showPassword.set(!showPassword())"
+            >
+              <ciclo-icon [name]="showPassword() ? 'eyeOff' : 'eye'" />
+            </button>
+          </div>
+          @if (invalid('password')) {
+            <p id="reg-password-err" class="m-0 text-sm leading-5 font-medium text-danger">{{ message('password') }}</p>
+          }
+          <p id="reg-password-help" class="m-0 text-sm leading-5 text-muted">Mínimo 10 caracteres.</p>
+        </div>
+      </fieldset>
+
+      @if (submitting()) {
+        <button type="submit" class="btn btn-primary focus-ring w-full" aria-busy="true">
+          <ciclo-icon name="spinner" [size]="18" [stroke]="2.5" class="spin" />Creando empresa…
+        </button>
+      } @else {
+        <button type="submit" class="btn btn-primary focus-ring w-full">Crear empresa</button>
+      }
+
+      <p class="m-0 flex flex-wrap justify-center gap-1.5 text-[15px] text-muted">
+        <span>¿Ya tenés cuenta?</span>
+        <a routerLink="/login" class="focus-ring font-semibold text-ink underline">Iniciar sesión</a>
+      </p>
+    </form>
+  </main>
+</div>

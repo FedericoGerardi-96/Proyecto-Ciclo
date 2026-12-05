@@ -143,6 +143,11 @@
       } @else {
         <button type="submit" class="btn btn-primary focus-ring w-full" [disabled]="locked()">Ingresar</button>
       }
+
+      <p class="m-0 flex flex-wrap justify-center gap-1.5 text-[15px] text-muted">
+        <span>¿Tu empresa todavía no usa Ciclo?</span>
+        <a routerLink="/registro" class="focus-ring font-semibold text-ink underline">Registrar mi empresa</a>
+      </p>
     </form>
   </main>
 </div>

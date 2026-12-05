@@ -1,0 +1,202 @@
+<div class="flex flex-col gap-1.5">
+  <h1 class="m-0 text-2xl leading-tight font-bold tracking-[-0.02em] lg:text-[28px]">Configuración de marca</h1>
+  <p class="m-0 text-[15px] leading-[22px] text-muted">
+    Así ven Ciclo tu equipo y tus clientes. El resto de los colores es común a todas las empresas.
+  </p>
+</div>
+
+<div class="flex flex-wrap items-start gap-6">
+  <form
+    class="flex min-w-0 flex-[1_1_420px] flex-col gap-6 rounded-xl border border-line bg-surface p-5 lg:p-6"
+    [formGroup]="form"
+    (ngSubmit)="save()"
+    aria-label="Datos de la marca"
+    novalidate
+  >
+    @if (saveState() === 'saved') {
+      <div role="status" class="flex gap-3 rounded-[10px] border border-success-line bg-success-bg px-4 py-3.5">
+        <ciclo-icon name="check" class="mt-px flex-none text-success" />
+        <div class="flex flex-col gap-0.5">
+          <span class="text-[15px] font-semibold text-success">Cambios guardados</span>
+          <span class="text-sm leading-5 text-ink-soft">Tu equipo ya ve la marca actualizada.</span>
+        </div>
+      </div>
+    } @else if (saveState() === 'error' && invalidCount() === 0) {
+      <div role="alert" class="flex gap-3 rounded-[10px] border border-danger-line bg-danger-bg px-4 py-3.5">
+        <ciclo-icon name="wifiOff" class="mt-px flex-none text-danger" />
+        <div class="flex flex-col gap-0.5">
+          <span class="text-[15px] font-semibold text-danger">No pudimos guardar</span>
+          <span class="text-sm leading-5 text-ink-soft">Revisá tu conexión e intentá de nuevo.</span>
+        </div>
+      </div>
+    } @else if (submitted() && invalidCount() > 0) {
+      <div role="alert" class="flex gap-3 rounded-[10px] border border-danger-line bg-danger-bg px-4 py-3.5">
+        <ciclo-icon name="alert" class="mt-px flex-none text-danger" />
+        <div class="flex flex-col gap-0.5">
+          <span class="text-[15px] font-semibold text-danger">No pudimos guardar</span>
+          <span class="text-sm leading-5 text-ink-soft">
+            {{ invalidCount() === 1 ? 'Revisá el campo marcado.' : 'Revisá los ' + invalidCount() + ' campos marcados.' }}
+          </span>
+        </div>
+      </div>
+    }
+
+    <div class="flex flex-col gap-1.5">
+      <label for="brand-name" class="text-sm leading-5 font-medium">Nombre de la empresa</label>
+      <input
+        id="brand-name"
+        class="field"
+        autocomplete="organization"
+        maxlength="120"
+        formControlName="name"
+        [readOnly]="saving()"
+        [attr.aria-invalid]="invalid('name')"
+        [attr.aria-describedby]="invalid('name') ? 'brand-name-err' : null"
+      />
+      @if (invalid('name')) {
+        <p id="brand-name-err" class="m-0 text-sm leading-5 font-medium text-danger">Ingresá el nombre de la empresa.</p>
+      }
+    </div>
+
+    <div class="flex flex-col gap-1.5">
+      <label for="brand-color" class="text-sm leading-5 font-medium">Color principal</label>
+      <div class="flex items-center gap-3">
+        <input
+          type="color"
+          class="focus-ring size-12 flex-none cursor-pointer rounded-lg border border-line-strong bg-surface p-1"
+          aria-label="Elegir color principal"
+          [value]="previewColor()"
+          [disabled]="saving()"
+          (input)="onPicker($event)"
+        />
+        <input
+          id="brand-color"
+          class="field font-mono uppercase"
+          maxlength="7"
+          spellcheck="false"
+          autocomplete="off"
+          placeholder="#0E7490"
+          [value]="form.controls.primaryColor.value"
+          [readOnly]="saving()"
+          (input)="onHex($event)"
+          [attr.aria-invalid]="invalid('primaryColor')"
+          [attr.aria-describedby]="invalid('primaryColor') ? 'brand-color-err brand-color-help' : 'brand-color-help'"
+        />
+      </div>
+      @if (invalid('primaryColor')) {
+        <p id="brand-color-err" class="m-0 text-sm leading-5 font-medium text-danger">
+          Ingresá un color hexadecimal de 6 dígitos, por ejemplo #0E7490.
+        </p>
+      }
+      <p id="brand-color-help" class="m-0 text-sm leading-5 text-muted">
+        Elegí un tono oscuro o intenso: el texto encima va en blanco o negro según cuál se lea mejor.
+      </p>
+    </div>
+
+    <div class="flex flex-col gap-1.5">
+      <label for="brand-email" class="text-sm leading-5 font-medium">Email de contacto <span class="font-normal text-muted">(opcional)</span></label>
+      <input
+        id="brand-email"
+        class="field"
+        type="email"
+        inputmode="email"
+        autocomplete="email"
+        placeholder="hola@empresa.com"
+        formControlName="contactEmail"
+        [readOnly]="saving()"
+        [attr.aria-invalid]="invalid('contactEmail')"
+        [attr.aria-describedby]="invalid('contactEmail') ? 'brand-email-err' : null"
+      />
+      @if (invalid('contactEmail')) {
+        <p id="brand-email-err" class="m-0 text-sm leading-5 font-medium text-danger">
+          Revisá el email: tiene que tener la forma nombre&#64;dominio.com.
+        </p>
+      }
+    </div>
+
+    <div class="flex flex-col gap-1.5">
+      <label for="brand-phone" class="text-sm leading-5 font-medium">Teléfono de contacto <span class="font-normal text-muted">(opcional)</span></label>
+      <input
+        id="brand-phone"
+        class="field"
+        type="tel"
+        inputmode="tel"
+        autocomplete="tel"
+        formControlName="contactPhone"
+        [readOnly]="saving()"
+        [attr.aria-invalid]="invalid('contactPhone')"
+        [attr.aria-describedby]="invalid('contactPhone') ? 'brand-phone-err brand-phone-help' : 'brand-phone-help'"
+      />
+      @if (invalid('contactPhone')) {
+        <p id="brand-phone-err" class="m-0 text-sm leading-5 font-medium text-danger">
+          Revisá el teléfono: solo números, espacios, guiones, paréntesis y +.
+        </p>
+      }
+      <p id="brand-phone-help" class="m-0 text-sm leading-5 text-muted">Con código de área, por ejemplo +54 11 4555-0101.</p>
+    </div>
+
+    <div class="flex flex-col-reverse gap-3 border-t border-line pt-5 sm:flex-row sm:justify-end">
+      <button type="button" class="btn btn-secondary focus-ring" [disabled]="saving()" (click)="reset()">Descartar cambios</button>
+      @if (saving()) {
+        <button type="submit" class="btn btn-primary focus-ring" aria-busy="true">
+          <ciclo-icon name="spinner" [size]="18" [stroke]="2.5" class="spin" />Guardando…
+        </button>
+      } @else {
+        <button type="submit" class="btn btn-primary focus-ring">Guardar cambios</button>
+      }
+    </div>
+  </form>
+
+  <!-- Vista previa: usa el color escrito, sin aplicarlo al resto de la app hasta guardar -->
+  <section class="flex min-w-0 flex-[1_1_320px] flex-col gap-4" aria-labelledby="brand-preview-title">
+    <h2 id="brand-preview-title" class="m-0 text-base font-semibold">Vista previa</h2>
+    <div class="overflow-hidden rounded-xl border border-line bg-surface" aria-hidden="true">
+      <div class="flex items-center gap-2.5 border-b border-line px-4 py-3">
+        <span
+          class="flex size-8 items-center justify-center rounded-lg text-[13px] font-bold"
+          [style.background]="previewColor()"
+          [style.color]="previewText()"
+          >{{ previewInitials() }}</span
+        >
+        <span class="truncate text-[15px] font-semibold">{{ previewName() }}</span>
+      </div>
+      <div class="flex gap-4 p-4">
+        <div class="flex w-28 flex-none flex-col gap-1 text-sm">
+          <span class="rounded-md px-2.5 py-2 font-semibold" [style.background]="previewSubtle()" [style.color]="previewInk()">Inicio</span>
+          <span class="rounded-md px-2.5 py-2 text-ink-soft">Miembros</span>
+        </div>
+        <div class="flex min-w-0 flex-col gap-2.5">
+          <span class="text-[15px] font-semibold">Revisá los miembros</span>
+          <span class="text-sm font-semibold underline" [style.color]="previewInk()">Ver miembros</span>
+          <span
+            class="inline-flex h-10 w-fit items-center rounded-lg px-4 text-sm font-semibold"
+            [style.background]="previewColor()"
+            [style.color]="previewText()"
+            >Guardar</span
+          >
+        </div>
+      </div>
+    </div>
+
+    <ul class="m-0 flex list-none flex-col gap-2 p-0" aria-label="Contraste del color">
+      @for (c of checks(); track c.label) {
+        <li class="flex items-center justify-between gap-3 rounded-[10px] border border-line bg-surface px-4 py-3">
+          <div class="flex min-w-0 flex-col">
+            <span class="text-sm font-semibold">{{ c.label }}</span>
+            <span class="text-[13px] text-muted">{{ c.detail }} · <span class="tabular-nums">{{ c.ratio }}</span></span>
+          </div>
+          <span class="chip flex-none" [class]="c.tone"><ciclo-icon [name]="c.icon" [size]="14" [stroke]="2.25" />{{ c.verdict }}</span>
+        </li>
+      }
+    </ul>
+
+    @if (linkWarning()) {
+      <div role="status" class="flex gap-3 rounded-[10px] border border-warning-line bg-warning-bg px-4 py-3.5">
+        <ciclo-icon name="warn" class="mt-px flex-none text-warning" />
+        <span class="text-sm leading-5 text-ink-soft">
+          Este color es muy claro para usarlo en enlaces sobre fondo blanco. Probá con un tono más oscuro: si no, Ciclo lo oscurece en los textos, como ves en la vista previa.
+        </span>
+      </div>
+    }
+  </section>
+</div>

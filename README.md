@@ -48,6 +48,8 @@ Cada empresa tiene además clientes, sedes y equipos de climatización de ejempl
 
 `pnpm dev:web` reenvía `/api` a `http://localhost:3000` (`apps/web/proxy.conf.json`), así la cookie de sesión es del mismo origen: levantá también `pnpm dev:api`. Entrá con cualquier cuenta demo; con Lucía vas a ver el selector y cada empresa con su color.
 
+Rutas: `/login`, `/registro` (alta de empresa) y `/:slug` para trabajar dentro de una empresa (`/:slug/miembros`, `/:slug/configuracion`, `/:slug/cuenta`). El menú depende del rol: el técnico ve Inicio y Cuenta; el coordinador, además, Miembros; el propietario, además, Configuración de marca.
+
 ## Comandos de calidad
 
 | Comando | Qué hace |

@@ -38,6 +38,33 @@ export interface CurrentTenant {
   };
 }
 
+export type MembershipStatus = 'INVITED' | 'ACTIVE' | 'DISABLED';
+
+/** Respuesta de `GET /tenants/current/members`. */
+export interface TenantMember {
+  id: string;
+  role: Role;
+  status: MembershipStatus;
+  user: { id: string; displayName: string; email: string };
+}
+
+/** Body de `PATCH /tenants/current/settings` (campo ausente = sin cambios; null borra). */
+export interface UpdateTenantSettings {
+  name?: string;
+  primaryColor?: string;
+  contactEmail?: string | null;
+  contactPhone?: string | null;
+}
+
+/** Body de `POST /auth/register`. */
+export interface Registration {
+  companyName: string;
+  slug: string;
+  ownerName: string;
+  email: string;
+  password: string;
+}
+
 export const ROLE_LABEL: Record<Role, string> = {
   OWNER: 'Propietario',
   COORDINATOR: 'Coordinador',
@@ -60,4 +87,12 @@ export function retryAfterSeconds(error: unknown, fallback = 60): number {
   const raw = error.headers.get('Retry-After-auth') ?? error.headers.get('Retry-After');
   const seconds = raw === null ? NaN : Number(raw);
   return Number.isFinite(seconds) && seconds > 0 ? Math.ceil(seconds) : fallback;
+}
+
+/** Errores de validación por campo (422): `{ error: { details: { fields: { campo: [mensajes] } } } }`. */
+export function apiFieldErrors(error: unknown): Record<string, string[]> {
+  if (!(error instanceof HttpErrorResponse)) return {};
+  const body = error.error as { error?: { details?: { fields?: unknown } } } | null;
+  const fields = body?.error?.details?.fields;
+  return fields && typeof fields === 'object' ? (fields as Record<string, string[]>) : {};
 }
