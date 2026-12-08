@@ -1,0 +1,470 @@
+<ciclo-crumbs [items]="crumbs()" />
+
+@switch (loadState()) {
+  @case ('loading') {
+    <ciclo-loading [text]="editing() ? 'Cargando el equipo…' : 'Cargando la sede…'" />
+  }
+  @case ('error') {
+    <ciclo-load-error
+      [title]="editing() ? 'No pudimos cargar el equipo' : 'No pudimos cargar la sede'"
+      (retry)="editing() ? equipment.reload() : initialSite.reload()"
+    />
+  }
+  @case ('not-found') {
+    <ciclo-not-found title="No encontramos este equipo">
+      <a [routerLink]="base('equipos')" class="btn btn-primary focus-ring mt-2">Ver equipos</a>
+    </ciclo-not-found>
+  }
+  @case ('ready') {
+    <form
+      class="flex max-w-[760px] flex-col gap-6"
+      [formGroup]="form"
+      (ngSubmit)="save()"
+      aria-labelledby="fm-title"
+      novalidate
+    >
+      <div class="flex flex-col gap-1.5">
+        <h1
+          id="fm-title"
+          class="m-0 text-2xl leading-tight font-bold tracking-[-0.02em] lg:text-[28px]"
+        >
+          {{ editing() ? 'Editar equipo' : 'Nuevo equipo' }}
+        </h1>
+        <p class="m-0 text-[15px] leading-[22px] text-muted">
+          @if (editing()) {
+            {{ equipment.hasValue() ? crumbs()[1]!.label : '' }}
+          } @else {
+            Solo necesitás la sede y el tipo. El resto lo completás cuando lo tengas.
+          }
+        </p>
+      </div>
+
+      @if (networkError() || errors().length > 0) {
+        <ciclo-error-summary
+          [errors]="errors()"
+          [network]="networkError() && errors().length === 0"
+        />
+      }
+
+      <!-- Dónde está -->
+      <section
+        id="f-site"
+        aria-labelledby="eq-donde"
+        class="flex flex-col gap-3 rounded-xl border bg-surface p-5 lg:p-6"
+        [class]="error('f-site') ? 'border-danger' : 'border-line'"
+      >
+        <h2 id="eq-donde" class="m-0 text-base font-semibold">
+          Dónde está <span class="text-xs font-semibold text-muted">· Obligatorio</span>
+        </h2>
+
+        @if (!picking() && site(); as s) {
+          <div
+            class="flex flex-wrap items-center gap-3 rounded-lg border border-line bg-canvas p-3.5"
+          >
+            <ciclo-icon name="pin" [size]="20" class="text-primary-ink" />
+            <div class="flex min-w-0 flex-1 flex-col">
+              <span class="text-[15px] font-semibold">{{ s.customerName }} · {{ s.title }}</span>
+              <span class="text-sm text-muted">{{ s.address }}</span>
+            </div>
+            <button
+              type="button"
+              class="btn btn-secondary focus-ring"
+              [disabled]="saving()"
+              (click)="startPicking()"
+            >
+              {{ editing() ? 'Mover a otra sede' : 'Cambiar' }}
+            </button>
+          </div>
+          @if (editing()) {
+            <p class="m-0 text-sm text-muted">
+              Si se cargó en la sede equivocada, podés moverlo a otra sede de este u otro cliente.
+            </p>
+          }
+        } @else {
+          @if (!pickCustomerId()) {
+            <div class="flex flex-col gap-1.5">
+              <label for="f-pick" class="text-sm font-medium">Cliente</label>
+              <div class="relative">
+                <ciclo-icon
+                  name="search"
+                  class="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-muted"
+                />
+                <input
+                  id="f-pick"
+                  class="field pl-11!"
+                  type="search"
+                  autocomplete="off"
+                  placeholder="Nombre, teléfono o dirección"
+                  aria-describedby="pick-estado"
+                  [value]="pickText()"
+                  (input)="onPickText($any($event.target).value)"
+                  (keydown.enter)="$event.preventDefault()"
+                />
+              </div>
+              <p id="pick-estado" role="status" class="sr-only">
+                {{
+                  customers.hasValue()
+                    ? pickResults().length === 0
+                      ? 'Sin resultados'
+                      : pickResults().length + ' clientes encontrados'
+                    : ''
+                }}
+              </p>
+              @if (customers.hasValue()) {
+                @if (pickResults().length > 0) {
+                  <ul
+                    class="m-0 flex list-none flex-col overflow-hidden rounded-lg border border-line p-0"
+                    aria-label="Clientes encontrados"
+                  >
+                    @for (c of pickResults(); track c.id) {
+                      <li class="border-b border-surface-muted last:border-b-0">
+                        <button
+                          type="button"
+                          class="focus-ring flex min-h-12 w-full cursor-pointer items-center gap-3 border-0 bg-surface px-3.5 py-2.5 text-left hover:bg-canvas"
+                          (click)="selectCustomer(c.id)"
+                        >
+                          <ciclo-icon [name]="c.icon" [size]="18" class="text-muted" />
+                          <span class="flex min-w-0 flex-col">
+                            <span class="text-[15px] font-semibold text-ink">{{ c.name }}</span>
+                            <span class="text-sm text-muted">{{ c.detail }}</span>
+                          </span>
+                        </button>
+                      </li>
+                    }
+                  </ul>
+                } @else {
+                  <p
+                    class="m-0 rounded-lg border border-line bg-canvas px-3.5 py-3 text-sm text-ink-soft"
+                  >
+                    No hay clientes con «{{ pickText() }}». Cargá primero el cliente desde
+                    <a
+                      [routerLink]="base('clientes', 'nuevo')"
+                      class="font-semibold text-primary-ink"
+                      >Clientes</a
+                    >.
+                  </p>
+                }
+              } @else if (customers.error()) {
+                <p class="m-0 text-sm font-medium text-danger">
+                  No pudimos buscar clientes. Revisá la conexión y volvé a escribir.
+                </p>
+              }
+            </div>
+          } @else {
+            @if (pickCustomer.hasValue()) {
+              @let c = pickCustomer.value();
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="text-[15px]"
+                  ><span class="text-muted">Cliente:</span>
+                  <strong class="font-semibold">{{ c.displayName }}</strong></span
+                >
+                <button
+                  type="button"
+                  class="btn btn-secondary focus-ring"
+                  (click)="otherCustomer()"
+                >
+                  Cambiar cliente
+                </button>
+              </div>
+              @if (c.sites.length > 0) {
+                <fieldset class="m-0 flex flex-col gap-2 border-0 p-0">
+                  <legend class="mb-2 p-0 text-sm font-medium">Sede</legend>
+                  @for (s of c.sites; track s.id) {
+                    <label
+                      class="flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border bg-surface p-3.5 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus"
+                      [class]="
+                        site()?.id === s.id
+                          ? 'border-2 border-primary bg-primary-subtle'
+                          : 'border-line-strong'
+                      "
+                    >
+                      <input
+                        type="radio"
+                        name="sitePick"
+                        class="mt-1 size-4 accent-[var(--brand-ink)]"
+                        [value]="s.id"
+                        [checked]="site()?.id === s.id"
+                        (change)="chooseSite(c, s.id)"
+                      />
+                      <span class="flex flex-col">
+                        <span class="text-[15px] font-semibold">{{ siteTitle(s) }}</span>
+                        <span class="text-sm text-muted">{{ shortAddress(s) }}</span>
+                      </span>
+                    </label>
+                  }
+                </fieldset>
+              } @else {
+                <p
+                  class="m-0 rounded-lg border border-line bg-canvas px-3.5 py-3 text-sm text-ink-soft"
+                >
+                  Este cliente no tiene sedes.
+                  <a
+                    [routerLink]="base('clientes', c.id, 'sedes', 'nueva')"
+                    class="font-semibold text-primary-ink"
+                    >Agregale una sede</a
+                  >
+                  para cargar el equipo.
+                </p>
+              }
+            } @else if (pickCustomer.error()) {
+              <p class="m-0 text-sm font-medium text-danger">
+                No pudimos cargar las sedes del cliente.
+              </p>
+              <button
+                type="button"
+                class="btn btn-secondary focus-ring w-fit"
+                (click)="otherCustomer()"
+              >
+                Buscar otro cliente
+              </button>
+            } @else {
+              <p role="status" class="m-0 text-sm text-muted">Cargando las sedes…</p>
+            }
+          }
+          @if (originalSite(); as o) {
+            <button
+              type="button"
+              class="btn btn-secondary focus-ring w-fit"
+              (click)="keepOriginal()"
+            >
+              Dejarlo en {{ o.title }}
+            </button>
+          }
+        }
+        @if (error('f-site'); as e) {
+          <p class="m-0 flex items-center gap-1.5 text-sm font-medium text-danger">
+            <ciclo-icon name="alert" [size]="16" [stroke]="2.25" />{{ e }}
+          </p>
+        }
+      </section>
+
+      <!-- Tipo -->
+      <section class="rounded-xl border border-line bg-surface p-5 lg:p-6">
+        <fieldset
+          id="f-type"
+          class="m-0 flex flex-col gap-3 border-0 p-0"
+          [attr.aria-describedby]="error('f-type') ? 'e-type h-type' : 'h-type'"
+        >
+          <legend class="mb-1 p-0 text-base font-semibold">
+            Tipo de equipo <span class="text-xs font-semibold text-muted">· Obligatorio</span>
+          </legend>
+          <p
+            id="h-type"
+            class="m-0 flex gap-2 rounded-lg bg-info-bg px-3 py-2.5 text-sm leading-5 text-ink-soft"
+          >
+            <ciclo-icon name="info" [size]="16" class="mt-0.5 text-info" />
+            Es lo único obligatorio además de la sede. Si el equipo es viejo o no tiene placa,
+            guardalo igual y completá el resto después.
+          </p>
+          <div class="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            @for (t of types; track t.value) {
+              <label
+                class="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-lg border px-3 py-2 text-[15px] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus"
+                [class]="
+                  selectedType() === t.value
+                    ? 'border-2 border-primary bg-primary-subtle font-semibold'
+                    : error('f-type')
+                      ? 'border-danger bg-surface'
+                      : 'border-line-strong bg-surface'
+                "
+              >
+                <input
+                  type="radio"
+                  class="size-4 flex-none accent-[var(--brand-ink)]"
+                  formControlName="type"
+                  [value]="t.value"
+                />{{ t.label }}
+              </label>
+            }
+          </div>
+          @if (error('f-type'); as e) {
+            <p id="e-type" class="m-0 flex items-center gap-1.5 text-sm font-medium text-danger">
+              <ciclo-icon name="alert" [size]="16" [stroke]="2.25" />{{ e }}
+            </p>
+          }
+        </fieldset>
+      </section>
+
+      <!-- Datos de placa -->
+      <section
+        class="flex flex-col gap-5 rounded-xl border border-line bg-surface p-5 lg:p-6"
+        aria-labelledby="eq-placa"
+      >
+        <h2 id="eq-placa" class="m-0 text-base font-semibold">
+          Datos de placa <span class="font-normal text-muted">(opcionales)</span>
+        </h2>
+        <div class="grid gap-5 sm:grid-cols-2">
+          <div class="flex flex-col gap-1.5">
+            <label for="f-brand" class="text-sm font-medium">Marca</label>
+            <input
+              id="f-brand"
+              class="field"
+              autocomplete="off"
+              maxlength="60"
+              placeholder="BGH, Surrey, Carrier…"
+              formControlName="brand"
+              [readOnly]="saving()"
+            />
+          </div>
+          <div class="flex flex-col gap-1.5">
+            <label for="f-model" class="text-sm font-medium">Modelo</label>
+            <input
+              id="f-model"
+              class="field"
+              autocomplete="off"
+              maxlength="80"
+              formControlName="model"
+              [readOnly]="saving()"
+            />
+          </div>
+        </div>
+        <div class="flex flex-col gap-1.5">
+          <label for="f-serial" class="text-sm font-medium">Número de serie</label>
+          <input
+            id="f-serial"
+            class="field font-mono"
+            autocomplete="off"
+            spellcheck="false"
+            maxlength="80"
+            formControlName="serialNumber"
+            [readOnly]="saving()"
+            aria-describedby="h-serial"
+          />
+          <p id="h-serial" class="m-0 text-sm text-muted">
+            Puede faltar o repetirse entre equipos: no lo usamos para identificarlo.
+          </p>
+        </div>
+        <fieldset
+          class="m-0 flex flex-col gap-2 border-0 p-0"
+          [attr.aria-describedby]="
+            error('f-capacityValue') ? 'e-capacity h-capacity' : 'h-capacity'
+          "
+        >
+          <legend class="mb-1.5 p-0 text-sm font-medium">Capacidad</legend>
+          <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <input
+              id="f-capacityValue"
+              class="field sm:w-40!"
+              inputmode="decimal"
+              autocomplete="off"
+              aria-label="Valor de la capacidad"
+              formControlName="capacityValue"
+              [readOnly]="saving()"
+              [attr.aria-invalid]="error('f-capacityValue') ? true : null"
+            />
+            <div
+              role="radiogroup"
+              aria-label="Unidad de la capacidad"
+              class="flex flex-wrap overflow-hidden rounded-lg border border-line-strong"
+            >
+              @for (u of units; track u.value) {
+                <label
+                  class="flex min-h-11 flex-1 cursor-pointer items-center justify-center border-r border-line px-3.5 text-[15px] last:border-r-0 has-[:checked]:bg-primary has-[:checked]:font-semibold has-[:checked]:text-primary-contrast has-[:focus-visible]:outline-2 has-[:focus-visible]:-outline-offset-2 has-[:focus-visible]:outline-focus"
+                >
+                  <input
+                    type="radio"
+                    class="sr-only"
+                    formControlName="capacityUnit"
+                    [value]="u.value"
+                  />{{ u.label }}
+                </label>
+              }
+            </div>
+          </div>
+          @if (error('f-capacityValue'); as e) {
+            <p
+              id="e-capacity"
+              class="m-0 flex items-center gap-1.5 text-sm font-medium text-danger"
+            >
+              <ciclo-icon name="alert" [size]="16" [stroke]="2.25" />{{ e }}
+            </p>
+          }
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <p id="h-capacity" class="m-0 text-sm text-muted">
+              Valor y unidad van juntos. Hasta 2 decimales, por ejemplo 2250 o 5,3.
+            </p>
+            @if (capacityFilled()) {
+              <button
+                type="button"
+                class="focus-ring min-h-11 cursor-pointer rounded border-0 bg-transparent px-1 text-sm font-semibold text-primary-ink underline"
+                (click)="clearCapacity()"
+              >
+                Borrar capacidad
+              </button>
+            }
+          </div>
+        </fieldset>
+      </section>
+
+      <!-- Ubicación y observaciones -->
+      <section class="flex flex-col gap-5 rounded-xl border border-line bg-surface p-5 lg:p-6">
+        <div class="flex flex-col gap-1.5">
+          <label for="f-location" class="text-sm font-medium"
+            >Ubicación dentro de la sede
+            <span class="font-normal text-muted">(opcional)</span></label
+          >
+          <input
+            id="f-location"
+            class="field"
+            autocomplete="off"
+            maxlength="120"
+            formControlName="location"
+            [readOnly]="saving()"
+            aria-describedby="h-location"
+          />
+          <div id="h-location" class="flex flex-wrap items-center gap-2 text-sm text-muted">
+            <span>Sugerencias:</span>
+            @for (s of locationSuggestions; track s) {
+              <button
+                type="button"
+                class="focus-ring min-h-9 cursor-pointer rounded-full border px-3 text-sm font-medium"
+                [class]="
+                  isLocation(s)
+                    ? 'border-primary bg-primary-subtle text-primary-ink'
+                    : 'border-line-strong bg-surface text-ink-soft'
+                "
+                [attr.aria-pressed]="isLocation(s)"
+                [disabled]="saving()"
+                (click)="form.controls.location.setValue(s)"
+              >
+                {{ s }}
+              </button>
+            }
+          </div>
+        </div>
+        <div class="flex flex-col gap-1.5">
+          <label for="f-notes" class="text-sm font-medium"
+            >Observaciones <span class="font-normal text-muted">(opcional)</span></label
+          >
+          <textarea
+            id="f-notes"
+            class="field min-h-24! py-3!"
+            rows="3"
+            maxlength="2000"
+            placeholder="Por ejemplo: equipo antiguo, sin placa legible."
+            formControlName="notes"
+            [readOnly]="saving()"
+          ></textarea>
+        </div>
+      </section>
+
+      <div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+        <a [routerLink]="cancelLink()" class="btn btn-secondary focus-ring">Cancelar</a>
+        @if (saving()) {
+          <button type="submit" class="btn btn-primary focus-ring" aria-busy="true">
+            <ciclo-icon name="spinner" [size]="18" [stroke]="2.5" class="spin" />Guardando…
+          </button>
+        } @else {
+          @if (!editing()) {
+            <button type="button" class="btn btn-secondary focus-ring" (click)="save(true)">
+              Guardar y cargar otro
+            </button>
+          }
+          <button type="submit" class="btn btn-primary focus-ring">
+            {{ editing() ? 'Guardar cambios' : 'Guardar equipo' }}
+          </button>
+        }
+      </div>
+    </form>
+  }
+}

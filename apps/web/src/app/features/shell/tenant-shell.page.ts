@@ -22,6 +22,7 @@ import { TenantContextService } from '../../core/tenant/tenant-context.service';
 import { initials } from '../../core/theme/theme.service';
 import { CicloLogo } from '../../shared/ui/ciclo-logo';
 import { Icon } from '../../shared/ui/icon';
+import { FlashService } from './flash.service';
 import { MANAGERS, navFor, ROUTE_ROLES } from './navigation';
 
 type ShellState = 'loading' | 'ready' | 'not-found' | 'suspended' | 'error';
@@ -50,6 +51,7 @@ export class TenantShellPage {
   private readonly context = inject(TenantContextService);
   private readonly router = inject(Router);
   private readonly title = inject(Title);
+  protected readonly flash = inject(FlashService);
 
   readonly slug = input.required<string>();
 

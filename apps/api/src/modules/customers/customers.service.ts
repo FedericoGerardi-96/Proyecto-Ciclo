@@ -58,10 +58,14 @@ export class CustomersService {
           contactName: true,
           contactPhone: true,
           contactEmail: true,
-          _count: { select: { sites: true } },
+          sites: { select: { locality: true }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] },
         },
       });
-      const items = rows.map(({ _count, ...customer }) => ({ ...customer, siteCount: _count.sites }));
+      const items = rows.map(({ sites, ...customer }) => ({
+        ...customer,
+        siteCount: sites.length,
+        localities: [...new Set(sites.map((site) => site.locality))],
+      }));
       return { items, page: query.page, pageSize: query.pageSize, total };
     });
   }

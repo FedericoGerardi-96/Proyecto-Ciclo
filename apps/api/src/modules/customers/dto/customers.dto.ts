@@ -58,6 +58,8 @@ export class CustomerSummaryResponse {
   @ApiProperty({ nullable: true, type: String }) contactPhone: string | null;
   @ApiProperty({ nullable: true, type: String }) contactEmail: string | null;
   @ApiProperty({ description: 'Cantidad de sedes' }) siteCount: number;
+  @ApiProperty({ type: [String], description: 'Localidades de sus sedes, sin repetir y en orden de alta' })
+  localities: string[];
 }
 
 export class CustomerPageResponse extends PageMeta {
@@ -65,7 +67,7 @@ export class CustomerPageResponse extends PageMeta {
 }
 
 /** Ficha del cliente con sus sedes. */
-export class CustomerResponse extends OmitType(CustomerSummaryResponse, ['siteCount'] as const) {
+export class CustomerResponse extends OmitType(CustomerSummaryResponse, ['siteCount', 'localities'] as const) {
   @ApiProperty({ nullable: true, type: String }) notes: string | null;
   @ApiProperty({ type: [SiteResponse], description: 'Sedes, en orden de alta' }) sites: SiteResponse[];
   @ApiProperty({ format: 'date-time' }) createdAt: Date;
