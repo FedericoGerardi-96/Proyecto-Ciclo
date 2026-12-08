@@ -5,12 +5,17 @@ import type {
   EquipmentType,
   MembershipRole,
   MembershipStatus,
+  ServiceType,
+  WorkOrderPriority,
+  WorkOrderStatus,
 } from '../src/generated/prisma/enums.js';
+import { checklistFor } from '../src/modules/work-orders/domain/checklist-templates.js';
 
 /**
  * Datos de demostración (especificación §16). Hito 1: dos empresas
  * independientes, con marca distinta, y personas en cada rol. Hito 2: sus
- * clientes, sedes y equipos de climatización.
+ * clientes, sedes y equipos de climatización. Hito 3: órdenes en todos los
+ * estados, fechadas a partir del día en que se corre el seed.
  *
  * SIMULACIÓN: empresas, personas, clientes, direcciones, teléfonos y números
  * de serie son ficticios. Los emails usan el
@@ -55,6 +60,34 @@ interface DemoCustomer {
   sites: DemoSite[];
 }
 
+/**
+ * Orden demo. Las fechas son relativas al día en que se corre el seed (en la
+ * zona horaria de la empresa), así siempre hay visitas «de hoy».
+ */
+interface DemoWorkOrder {
+  customer: string;
+  /** Nombre de la sede (si falta, la primera). */
+  site?: string;
+  /** Número de serie o ubicación del equipo; sin equipo = por identificar. */
+  equipment?: string;
+  serviceType: ServiceType;
+  priority?: WorkOrderPriority;
+  description: string;
+  /** Días desde hoy: 0 = hoy, -7 = hace una semana. */
+  day?: number;
+  window?: [start: string, end?: string];
+  assignee?: string;
+  createdBy: string;
+  /** Estados que recorrió, desde el alta (DRAFT o SCHEDULED). */
+  path: WorkOrderStatus[];
+  /** Motivo de cada estado que lo pide (pausa, aprobación, cancelación). */
+  reasons?: Partial<Record<WorkOrderStatus, string>>;
+  /** Cuántos pasos del checklist hizo el técnico (en orden), o todos. */
+  checklistDone?: number | 'all';
+  resultSummary?: string;
+  materials?: string;
+}
+
 interface DemoCompany {
   name: string;
   slug: string;
@@ -64,6 +97,7 @@ interface DemoCompany {
   contactPhone: string;
   members: DemoMember[];
   customers: DemoCustomer[];
+  workOrders: DemoWorkOrder[];
 }
 
 interface DemoPerson {
@@ -183,6 +217,119 @@ export const DEMO_COMPANIES: DemoCompany[] = [
         ],
       },
     ],
+    workOrders: [
+      {
+        customer: 'Juan Pérez',
+        equipment: 'DEMO-BGH-0001',
+        serviceType: 'PREVENTIVE_MAINTENANCE',
+        description: 'Mantenimiento anual antes del verano.',
+        day: -20,
+        window: ['09:00', '11:00'],
+        assignee: 'diego@climasur.example',
+        createdBy: 'carlos@climasur.example',
+        path: ['SCHEDULED', 'IN_PROGRESS', 'COMPLETED'],
+        checklistDone: 'all',
+        resultSummary: 'Limpieza completa de filtros y serpentinas. Desagüe destapado. El equipo enfría bien.',
+        materials: '1 · Limpiador de serpentinas en aerosol',
+      },
+      {
+        customer: 'Juan Pérez',
+        equipment: 'DEMO-BGH-0001',
+        serviceType: 'INSPECTION',
+        description: 'Revisar ruido en la unidad exterior.',
+        day: -5,
+        window: ['15:00', '17:00'],
+        assignee: 'diego@climasur.example',
+        createdBy: 'carlos@climasur.example',
+        path: ['SCHEDULED', 'CANCELLED'],
+        reasons: { CANCELLED: 'El cliente avisó que el ruido se fue solo y canceló la visita.' },
+      },
+      {
+        customer: 'Consorcio Rivadavia 4520',
+        equipment: 'DEMO-CAR-0004',
+        serviceType: 'REPAIR',
+        priority: 'HIGH',
+        description: 'El rooftop corta a los pocos minutos de arrancar.',
+        day: -2,
+        window: ['08:00', '10:00'],
+        assignee: 'diego@climasur.example',
+        createdBy: 'ana@climasur.example',
+        path: ['SCHEDULED', 'IN_PROGRESS', 'ON_HOLD'],
+        reasons: { ON_HOLD: 'Falta repuesto: capacitor de marcha. Se pidió al proveedor.' },
+        checklistDone: 2,
+      },
+      {
+        customer: 'Juan Pérez',
+        equipment: 'Cocina',
+        serviceType: 'REPAIR',
+        description: 'El equipo de ventana no enciende.',
+        day: -1,
+        window: ['10:00', '12:00'],
+        assignee: 'diego@climasur.example',
+        createdBy: 'carlos@climasur.example',
+        path: ['SCHEDULED', 'IN_PROGRESS', 'WAITING_APPROVAL'],
+        reasons: { WAITING_APPROVAL: 'Hay que cambiar la plaqueta de control. Pasar presupuesto al cliente.' },
+        checklistDone: 2,
+      },
+      {
+        customer: 'Panadería La Espiga',
+        site: 'Local',
+        equipment: 'DEMO-CAR-0003',
+        serviceType: 'REPAIR',
+        priority: 'HIGH',
+        description: 'Gotea agua sobre el mostrador.',
+        day: 0,
+        window: ['09:00', '11:00'],
+        assignee: 'diego@climasur.example',
+        createdBy: 'carlos@climasur.example',
+        path: ['SCHEDULED', 'IN_PROGRESS'],
+        checklistDone: 2,
+      },
+      {
+        customer: 'Panadería La Espiga',
+        site: 'Local',
+        equipment: 'Cámara de frío',
+        serviceType: 'INSPECTION',
+        priority: 'URGENT',
+        description: 'La cámara no llega a temperatura desde anoche.',
+        day: 0,
+        window: ['14:00', '16:00'],
+        assignee: 'diego@climasur.example',
+        createdBy: 'ana@climasur.example',
+        path: ['SCHEDULED'],
+      },
+      {
+        customer: 'Juan Pérez',
+        equipment: 'DEMO-SUR-0002',
+        serviceType: 'REPAIR',
+        description: 'No enfría: tira aire a temperatura ambiente.',
+        day: 0,
+        window: ['16:00', '18:00'],
+        assignee: 'lucia@tecnica.example',
+        createdBy: 'carlos@climasur.example',
+        path: ['SCHEDULED'],
+      },
+      {
+        customer: 'Consorcio Rivadavia 4520',
+        equipment: 'DEMO-CAR-0004',
+        serviceType: 'PREVENTIVE_MAINTENANCE',
+        description: 'Mantenimiento trimestral del rooftop.',
+        day: 1,
+        window: ['08:30', '12:00'],
+        assignee: 'diego@climasur.example',
+        createdBy: 'carlos@climasur.example',
+        path: ['SCHEDULED'],
+      },
+      {
+        customer: 'Panadería La Espiga',
+        site: 'Depósito',
+        serviceType: 'INSTALLATION',
+        priority: 'LOW',
+        description: 'Quieren instalar un split en el depósito. Visitar para relevar el lugar.',
+        createdBy: 'carlos@climasur.example',
+        path: ['DRAFT'],
+      },
+    ],
   },
   {
     name: 'Frío Norte Climatización',
@@ -269,6 +416,32 @@ export const DEMO_COMPANIES: DemoCompany[] = [
         ],
       },
     ],
+    workOrders: [
+      {
+        customer: 'Sofía Herrera',
+        equipment: 'DEMO-SAM-0008',
+        serviceType: 'REPAIR',
+        description: 'Una de las unidades interiores no arranca.',
+        day: -10,
+        window: ['10:00', '12:00'],
+        assignee: 'bruno@frionorte.example',
+        createdBy: 'bruno@frionorte.example',
+        path: ['SCHEDULED', 'IN_PROGRESS', 'COMPLETED'],
+        checklistDone: 'all',
+        resultSummary: 'Sensor de temperatura del dormitorio flojo. Se ajustó y se probaron las dos unidades.',
+      },
+      {
+        customer: 'Estudio Contable Ferreyra',
+        equipment: 'DEMO-LG-0005',
+        serviceType: 'PREVENTIVE_MAINTENANCE',
+        description: 'Mantenimiento del cassette de la sala de reuniones.',
+        day: 0,
+        window: ['11:00', '13:00'],
+        assignee: 'bruno@frionorte.example',
+        createdBy: 'lucia@tecnica.example',
+        path: ['SCHEDULED'],
+      },
+    ],
   },
 ];
 
@@ -285,6 +458,10 @@ export async function seedDemo(db: PrismaClient, hashPassword: (password: string
   await db.$transaction(async (tx) => {
     // ON DELETE RESTRICT: se borra de las hojas a la raíz.
     const demoTenant = { tenant: { slug: { in: slugs } } };
+    await tx.workOrderEvent.deleteMany({ where: { workOrder: demoTenant } });
+    await tx.workOrderChecklistItem.deleteMany({ where: { workOrder: demoTenant } });
+    await tx.workOrder.deleteMany({ where: demoTenant });
+    await tx.tenantCounter.deleteMany({ where: demoTenant });
     await tx.equipment.deleteMany({ where: demoTenant });
     await tx.customerSite.deleteMany({ where: demoTenant });
     await tx.customer.deleteMany({ where: demoTenant });
@@ -328,9 +505,13 @@ export async function seedDemo(db: PrismaClient, hashPassword: (password: string
             })),
           },
         },
-        select: { id: true },
+        select: { id: true, memberships: { select: { id: true, userId: true } } },
       });
       await createCustomers(tx, tenant.id, company.customers);
+      const memberIds = new Map(
+        tenant.memberships.map((m) => [[...userIds].find(([, id]) => id === m.userId)![0], m.id]),
+      );
+      await createWorkOrders(tx, tenant.id, company, memberIds);
     }
   });
 }
@@ -356,4 +537,158 @@ async function createCustomers(tx: Tx, tenantId: string, customers: DemoCustomer
       });
     }
   }
+}
+
+/** Fecha local (YYYY-MM-DD) de hoy + `days` en la zona horaria dada. */
+function localDate(timeZone: string, days: number, now: Date): string {
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone }).format(now);
+  const date = new Date(`${today}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
+/** Instante UTC de una fecha y hora locales de la zona dada. */
+function localInstant(timeZone: string, ymd: string, hhmm: string): Date {
+  const guess = new Date(`${ymd}T${hhmm}:00Z`);
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat('en-US', {
+      timeZone,
+      hourCycle: 'h23',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+    })
+      .formatToParts(guess)
+      .map((p) => [p.type, p.value]),
+  );
+  const shown = Date.UTC(+parts.year!, +parts.month! - 1, +parts.day!, +parts.hour!, +parts.minute!);
+  return new Date(guess.getTime() - (shown - guess.getTime()));
+}
+
+const minutes = (date: Date, n: number) => new Date(date.getTime() + n * 60_000);
+const notAfter = (date: Date, limit: Date) => (date > limit ? limit : date);
+
+async function createWorkOrders(
+  tx: Tx,
+  tenantId: string,
+  company: DemoCompany,
+  memberIds: Map<string, string>,
+): Promise<void> {
+  const now = new Date();
+  const member = (email: string) => memberIds.get(email) ?? fail(`${email} no es miembro de ${company.slug}`);
+
+  for (const [index, order] of company.workOrders.entries()) {
+    const site = await tx.customerSite.findFirstOrThrow({
+      where: { tenantId, customer: { displayName: order.customer }, ...(order.site ? { name: order.site } : {}) },
+      orderBy: { createdAt: 'asc' },
+      select: { id: true },
+    });
+    const equipment = order.equipment
+      ? await tx.equipment.findFirstOrThrow({
+          where: {
+            tenantId,
+            customerSiteId: site.id,
+            OR: [{ serialNumber: order.equipment }, { location: order.equipment }],
+          },
+          select: { id: true },
+        })
+      : null;
+
+    const ymd = order.day === undefined ? null : localDate(company.timezone, order.day, now);
+    const [windowStart, windowEnd] = order.window ?? [];
+    const visit = ymd ? localInstant(company.timezone, ymd, windowStart ?? '09:00') : now;
+    // Alta dos días antes de la visita; si eso cae en el futuro, hace un rato.
+    const createdAt = notAfter(minutes(visit, -2 * 24 * 60), minutes(now, -60));
+    const assignee = order.assignee ? member(order.assignee) : null;
+    const creator = member(order.createdBy);
+    const final = order.path.at(-1)!;
+
+    // Momento de cada estado: arranca a la hora de la visita (nunca en el futuro).
+    const startedAt = order.path.includes('IN_PROGRESS') ? notAfter(visit, minutes(now, -45)) : null;
+    const at = (status: WorkOrderStatus): Date => {
+      if (status === 'IN_PROGRESS') return startedAt!;
+      if (status === 'COMPLETED') return notAfter(minutes(startedAt!, 90), now);
+      if (startedAt) return notAfter(minutes(startedAt, 40), now);
+      return notAfter(minutes(createdAt, 60), now);
+    };
+
+    const items = checklistFor(order.serviceType);
+    const doneCount = order.checklistDone === 'all' ? items.length : (order.checklistDone ?? 0);
+    const completedAt = final === 'COMPLETED' ? at('COMPLETED') : null;
+
+    const { id: workOrderId } = await tx.workOrder.create({
+      data: {
+        tenantId,
+        number: index + 1,
+        customerSiteId: site.id,
+        equipmentId: equipment?.id ?? null,
+        serviceType: order.serviceType,
+        priority: order.priority ?? 'NORMAL',
+        status: final,
+        description: order.description,
+        scheduledDate: ymd ? new Date(`${ymd}T00:00:00Z`) : null,
+        windowStart: windowStart ? new Date(`1970-01-01T${windowStart}:00Z`) : null,
+        windowEnd: windowEnd ? new Date(`1970-01-01T${windowEnd}:00Z`) : null,
+        assignedMembershipId: assignee,
+        resultSummary: order.resultSummary ?? null,
+        materials: order.materials ?? null,
+        startedAt,
+        completedAt,
+        version: order.path.length,
+        createdByMembershipId: creator,
+        createdAt,
+      },
+      select: { id: true },
+    });
+
+    await tx.workOrderChecklistItem.createMany({
+      data: items.map((item, i) => {
+        const done = i < doneCount;
+        return {
+          tenantId,
+          workOrderId,
+          ...item,
+          done,
+          doneByMembershipId: done ? assignee : null,
+          doneAt: done ? notAfter(minutes(startedAt ?? now, 10 * (i + 1)), completedAt ?? now) : null,
+        };
+      }),
+    });
+
+    await tx.workOrderEvent.createMany({
+      data: [
+        {
+          tenantId,
+          workOrderId,
+          kind: 'CREATED' as const,
+          toStatus: order.path[0]!,
+          actorMembershipId: creator,
+          createdAt,
+        },
+        ...order.path.slice(1).map((status, i) => ({
+          tenantId,
+          workOrderId,
+          kind: 'STATUS_CHANGED' as const,
+          fromStatus: order.path[i]!,
+          toStatus: status,
+          reason: order.reasons?.[status] ?? null,
+          // La oficina cancela; el técnico empieza, pausa y finaliza.
+          actorMembershipId: status === 'CANCELLED' || !assignee ? creator : assignee,
+          createdAt: at(status),
+        })),
+      ],
+    });
+  }
+
+  if (company.workOrders.length > 0) {
+    await tx.tenantCounter.create({
+      data: { tenantId, name: 'work_order_number', value: company.workOrders.length },
+    });
+  }
+}
+
+function fail(message: string): never {
+  throw new Error(message);
 }

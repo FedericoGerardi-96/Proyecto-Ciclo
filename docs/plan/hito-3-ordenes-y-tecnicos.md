@@ -1,0 +1,107 @@
+# Hito 3 — Órdenes y técnicos: plan
+
+> Estado: **en curso** · Última revisión: 08/12/2026 · Anterior: [Hito 2](hito-2-clientes-sedes-equipos.md)
+> Entregable del hito (especificación §16): flujo vertical completo, desde la orden hasta la intervención cerrada.
+> Historias: HU-03 «Trabajo móvil» y HU-05 «Aislamiento» (§17). Flujos: §5.3 y §5.4. Criterios: §15.3.
+
+## 1. Objetivo del usuario
+
+- **Coordinador o propietario:** carga una orden para un equipo (o una sede, si todavía no se sabe qué equipo es), la agenda en una ventana horaria y se la asigna a un técnico. Sigue su estado y su historial.
+- **Técnico, desde el celular:** ve solo sus visitas (Hoy / Próximas / Historial), con dirección, teléfono y qué hay que hacer. Inicia el trabajo, completa el checklist, anota lo que hizo y los materiales, y la finaliza o la pausa con motivo, sin volver a la oficina.
+- **Resultado:** la intervención queda en el historial del equipo, que en el Hito 2 estaba vacío.
+
+## 2. Reglas de negocio
+
+- Una orden pertenece a **una sede** y, opcionalmente, a **un equipo de esa sede**. Sin equipo = «equipo por identificar» (visita exploratoria); el técnico puede vincularlo al cerrar.
+- **Número de orden correlativo por empresa** (`#0001`, `#0002`…): sirve para hablar por teléfono. No es el ID.
+- Tipo de servicio (enum chico + `OTHER`): instalación, mantenimiento preventivo, reparación, revisión/diagnóstico, otro. Prioridad: baja, normal, alta, urgente.
+- Ventana horaria: fecha + hora desde/hasta opcionales, en la zona horaria de la empresa.
+- Un técnico asignado (membresía activa de la empresa con rol técnico; el propietario y el coordinador también pueden quedar asignados, porque en empresas chicas el dueño sale a la calle).
+- **Estados (§5.4)** con máquina de estados en el dominio, nunca un `UPDATE` de string libre:
+
+  | Desde | Hacia | Quién | Requisitos |
+  | --- | --- | --- | --- |
+  | `DRAFT` | `SCHEDULED` | Coordinación | Fecha y técnico |
+  | `SCHEDULED` | `IN_PROGRESS` | Técnico asignado o coordinación | — |
+  | `SCHEDULED` | `DRAFT` | Coordinación | (desagendar) |
+  | `IN_PROGRESS` | `ON_HOLD` | Técnico asignado o coordinación | Motivo |
+  | `IN_PROGRESS` | `WAITING_APPROVAL` | Técnico asignado o coordinación | Detalle del trabajo adicional |
+  | `ON_HOLD` / `WAITING_APPROVAL` | `SCHEDULED` o `IN_PROGRESS` | Coordinación (y el técnico si retoma `ON_HOLD`) | — |
+  | `IN_PROGRESS` | `COMPLETED` | Técnico asignado o coordinación | Checklist obligatorio completo y resultado escrito |
+  | cualquiera menos `COMPLETED`/`CANCELLED` | `CANCELLED` | Coordinación | Motivo |
+
+- Cada transición queda registrada con quién, cuándo, desde/hacia y motivo (`work_order_events`). El historial no se edita.
+- **Concurrencia:** cada orden tiene `version`; una transición o edición con versión vieja responde 409 (dos personas no pueden cerrar y cancelar la misma orden a la vez, §15.2.8).
+- Una orden `COMPLETED` o `CANCELLED` no se edita. Corregir un cierre accidental queda para después (decisión 4).
+
+## 3. Permisos (§3.2)
+
+| Operación | Propietario | Coordinador | Técnico |
+| --- | :---: | :---: | :---: |
+| Crear, editar, agendar, asignar, cancelar órdenes | Sí | Sí | No |
+| Ver órdenes | Todas | Todas | **Solo las asignadas** |
+| Iniciar, checklist, notas, materiales, pausar, finalizar | Sí | Sí | Solo en las asignadas |
+| Ver cliente, sede y equipo | Sí | Sí | **Solo los de sus órdenes**, y solo lo necesario: nombre, teléfono, dirección, indicaciones de acceso, datos e historial del equipo |
+
+Autorización por rol + empresa + **relación con la orden** (asignación) + **estado** de la orden. Si se reasigna, el técnico anterior deja de verla (salvo en su historial, decisión 5).
+
+## 4. Modelo de datos (propuesta)
+
+```text
+work_orders            (id, tenant_id, number, customer_site_id, equipment_id?, service_type, priority, status,
+                        description, scheduled_date?, window_start?, window_end?, assigned_membership_id?,
+                        result_summary?, materials?, completed_at?, version, created_by, timestamps)
+work_order_checklist   (id, tenant_id, work_order_id, position, label, required, done, note?, done_by?, done_at?)
+work_order_events      (id, tenant_id, work_order_id, kind, from_status?, to_status?, reason?, actor_membership_id, created_at)
+tenant_counters        (tenant_id, name, value)   -- número correlativo, incrementado en la misma transacción
+```
+
+- **Aislamiento (ADR-004):** `tenant_id` + FK compuestas `(tenant_id, customer_site_id)`, `(tenant_id, equipment_id)`, `(tenant_id, assigned_membership_id)`. El equipo debe ser de la misma sede: FK compuesta `(tenant_id, customer_site_id, equipment_id)` contra `equipment` (requiere `UNIQUE (tenant_id, customer_site_id, id)` en `equipment`). RLS igual que el resto.
+- **Un equipo por orden** (simplificación documentada, §18.3). El modelo admite pasar a `work_order_equipment` (N equipos) sin romper el historial.
+- **Checklist:** plantilla fija por tipo de servicio, en código, copiada a la orden al crearla (así cambiar la plantilla no altera órdenes viejas). Configurable por empresa más adelante.
+- **Materiales:** texto estructurado simple (líneas «cantidad · descripción»), sin stock ni precios.
+- **Fotos:** fuera de este hito (falta decidir almacenamiento, §18.8).
+- `UNIQUE (tenant_id, number)`; CHECK de ventana horaria (`window_end > window_start`) y de motivos no vacíos.
+
+## 5. Incrementos
+
+1. ✅ **Modelo y dominio** (08/12/2026): migración `work_orders` (órdenes, checklist, eventos y `tenant_counters`) con FK compuestas, CHECK por estado (agenda fuera de borrador, inicio, cierre con resultado, ventana horaria), RLS y permisos. Máquina de estados como función pura (`work-orders/domain/work-order-status.ts`) con tests de los 49 pares de estados por actor, plantillas de checklist por tipo de servicio y número correlativo por empresa. Datos demo: 9 órdenes en ClimaSur y 2 en Frío Norte, en todos los estados, fechadas desde el día en que se corre el seed. 18 tests de integración (`work-orders-model.int-spec.ts`).
+   - **Historial inmutable:** la API solo tiene `SELECT` e `INSERT` sobre `work_order_events`; no puede editar ni borrar eventos.
+   - **Equipo movido de sede:** sus órdenes lo acompañan (`ON UPDATE CASCADE` en la FK compuesta), así el historial del equipo queda en un solo lugar.
+   - **Checklist completo al finalizar:** lo valida el dominio (no un CHECK, porque depende de otra tabla).
+   - **Frío Norte** no tiene técnicos activos en la demo (Martín está invitado): sus órdenes las hace el dueño, Bruno.
+2. **API de órdenes (coordinación):** listado con filtros (estado, técnico, fecha, cliente/equipo, búsqueda por número), alta, ficha con eventos, edición, asignación y transiciones con `version`. Historial del equipo (`GET /equipment/:id/history`). Tests de integración: permisos, aislamiento (orden de A con equipo de B), concurrencia (409).
+3. **API del técnico:** «mis visitas» (hoy / próximas / historial), ficha de visita con los datos permitidos del cliente, sede y equipo, checklist, notas, materiales y transiciones propias. Tests negativos: orden de otro técnico, orden reasignada, IDs de otra empresa.
+4. **Pantallas de coordinación** (requiere diseño): órdenes (listado y filtros), alta desde el equipo/sede o desde cero, ficha con línea de tiempo, agenda simple (lista por día y técnico), historial real en la ficha del equipo, inicio con órdenes de hoy y por asignar.
+5. **Pantallas del técnico** (requiere diseño, mobile-first): Hoy / Próximas / Historial, detalle de visita (llamar, cómo llegar, acceso, equipo e historial), ejecutar (checklist táctil, observaciones, materiales), pausar/finalizar con validación y confirmación real, error de red con reintento seguro (§15.3).
+6. **Cierre del hito:** pruebas E2E de interfaz del flujo vertical (propietario crea y asigna → técnico ejecuta en viewport de celular → historial del equipo), propuesta: Playwright, gratuito y local. Revisión de accesibilidad y documentación.
+
+## 6. Criterios de aceptación del hito (§15.3, sin próximo mantenimiento, que es del Hito 4)
+
+- El propietario crea una orden para un equipo de un cliente y la asigna a un técnico; el técnico la ve en su lista de visitas.
+- El técnico completa el checklist, registra el resultado y la finaliza; el historial del equipo muestra esa intervención.
+- Un técnico no ve ni modifica órdenes de otro técnico; ninguna persona ve ni vincula datos de otra empresa (probado cambiando IDs).
+- Si el guardado falla por conexión, el técnico ve un mensaje claro y puede reintentar sin duplicar el trabajo ni ver una confirmación falsa.
+- Dos cambios simultáneos sobre la misma orden no generan una transición imposible.
+
+## 7. Decisiones
+
+Confirmadas el 08/12/2026 tal como se propusieron (revisables con el Hito 0):
+
+1. **Un equipo por orden**, o ninguno («por identificar»). ¿Alcanza para el MVP?
+2. **Checklist fijo por tipo de servicio**, sin editor de plantillas en este hito.
+3. **Cierre directo por el técnico:** al finalizar, la orden pasa a `COMPLETED` sin revisión de la oficina. La validación por coordinación queda como política futura por empresa.
+4. **Sin reapertura** de órdenes cerradas en este hito; un cierre por error se corrige con una nota en una orden nueva. Alternativa: permitir que coordinación reabra (`COMPLETED` → `IN_PROGRESS`) con motivo auditado.
+5. **Historial del técnico:** ve sus órdenes cerradas, pero no las que le reasignaron a otro.
+6. **Invitar técnicos** sigue fuera: en la demo ya existen (Diego en ClimaSur). Sin invitaciones, una empresa real no puede sumar personal; propongo hacerlo como incremento aparte apenas cierre este hito.
+7. **Diseño:** los incrementos 4 y 5 necesitan pantallas de Claude Design (coordinación y técnico). Conviene pedirlas mientras se hacen los incrementos 1 a 3.
+
+## 8. Riesgos
+
+| Riesgo | Mitigación |
+| --- | --- |
+| Estados que no reflejan el trabajo real | Máquina de estados aislada y testeada; los estados y transiciones son fáciles de cambiar antes de tener datos reales. |
+| El técnico pierde trabajo por mala conexión | Guardado por paso (cada ítem del checklist se guarda solo), reintento idempotente y sin confirmación hasta que la API responde. Sin modo offline en este hito. |
+| El técnico ve datos de más | Endpoints propios del técnico que devuelven solo lo necesario, en vez de reutilizar los de coordinación. |
+| Zona horaria y agenda | Fechas guardadas como fecha local + horas en la zona de la empresa; tests con la zona de la empresa demo. |
+| Número correlativo duplicado bajo concurrencia | Contador por empresa incrementado con `UPDATE … RETURNING` dentro de la transacción de alta + `UNIQUE (tenant_id, number)`. |

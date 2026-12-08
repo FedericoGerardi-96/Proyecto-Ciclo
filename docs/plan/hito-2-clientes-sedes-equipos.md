@@ -1,6 +1,6 @@
 # Hito 2 — Clientes, sedes y equipos: plan
 
-> Estado: **en curso** · Última revisión: 03/12/2026
+> Estado: **cerrado** (08/12/2026) · Siguiente: [Hito 3](hito-3-ordenes-y-tecnicos.md)
 > Entregable del hito (especificación §16): crear y consultar un equipo correctamente asociado a cliente y sede.
 > Historia principal: HU-02 «Registrar un equipo» (§17). Flujo: §5.2.
 
@@ -65,6 +65,13 @@ equipment       (id, tenant_id, customer_site_id, type, brand?, model?, serial_n
 - Un equipo nunca queda asociado a una sede de otra empresa (probado en la base y en la API).
 - Un técnico no accede a clientes ni equipos; ninguna persona ve datos de otra empresa.
 - Listados paginados; pantallas usables en celular.
+
+**Verificación al cierre (08/12/2026):**
+
+- ✅ Alta de cliente, sede y equipo sin número de serie y búsqueda por cliente, sede o equipo: probado a mano con la demo (escritorio y celular) y en `customers-api.int-spec.ts`.
+- ✅ Equipo en sede de otra empresa: rechazado por FK compuestas (`customers-model.int-spec.ts`) y por la API (`customers-api.int-spec.ts`).
+- ✅ Técnico sin acceso: la API responde 403 y la web no muestra Clientes ni Equipos (`tenant-shell.page.spec.ts`).
+- ✅ Listados paginados de 20; tarjetas en celular y tablet, tabla desde 1280 px.
 
 ## 7. Riesgos
 
