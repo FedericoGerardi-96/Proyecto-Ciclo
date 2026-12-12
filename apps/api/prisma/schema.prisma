@@ -77,6 +77,51 @@ enum MembershipStatus {
   @@map("membership_status")
 }
 
+/// Estados de una orden (especificación §5.4). Las transiciones válidas están en
+/// `src/modules/work-orders/domain/work-order-status.ts`, nunca en un UPDATE libre.
+enum WorkOrderStatus {
+  DRAFT
+  SCHEDULED
+  IN_PROGRESS
+  WAITING_APPROVAL
+  ON_HOLD
+  COMPLETED
+  CANCELLED
+
+  @@map("work_order_status")
+}
+
+/// Tipo de servicio (supuesto a validar en el Hito 0; define la plantilla de checklist).
+enum ServiceType {
+  INSTALLATION
+  PREVENTIVE_MAINTENANCE
+  REPAIR
+  INSPECTION
+  OTHER
+
+  @@map("service_type")
+}
+
+enum WorkOrderPriority {
+  LOW
+  NORMAL
+  HIGH
+  URGENT
+
+  @@map("work_order_priority")
+}
+
+/// Qué registra cada evento del historial de una orden.
+enum WorkOrderEventKind {
+  CREATED
+  STATUS_CHANGED
+  ASSIGNMENT_CHANGED
+  SCHEDULE_CHANGED
+  EQUIPMENT_CHANGED
+
+  @@map("work_order_event_kind")
+}
+
 /// Persona que puede iniciar sesión. Un usuario puede pertenecer a varias empresas.
 model User {
   id           String   @id @default(uuid(7)) @db.Uuid
@@ -132,6 +177,8 @@ model Tenant {
   customers     Customer[]
   customerSites CustomerSite[]
   equipment     Equipment[]
+  workOrders    WorkOrder[]
+  counters      TenantCounter[]
 
   @@map("tenants")
 }
@@ -163,6 +210,11 @@ model TenantMembership {
 
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   user   User   @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  assignedWorkOrders WorkOrder[]              @relation("WorkOrderAssignee")
+  createdWorkOrders  WorkOrder[]              @relation("WorkOrderCreator")
+  workOrderEvents    WorkOrderEvent[]
+  checkedItems       WorkOrderChecklistItem[]
 
   @@unique([tenantId, userId])
   /// Destino de FK compuestas (p. ej. técnico asignado a una visita del mismo tenant).
@@ -218,9 +270,10 @@ model CustomerSite {
   createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  tenant    Tenant      @relation(fields: [tenantId], references: [id], onDelete: Restrict)
-  customer  Customer    @relation(fields: [tenantId, customerId], references: [tenantId, id], onDelete: Restrict)
-  equipment Equipment[]
+  tenant     Tenant      @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  customer   Customer    @relation(fields: [tenantId, customerId], references: [tenantId, id], onDelete: Restrict)
+  equipment  Equipment[]
+  workOrders WorkOrder[]
 
   @@unique([tenantId, id])
   @@index([tenantId, customerId])
@@ -252,10 +305,117 @@ model Equipment {
   tenant Tenant       @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   site   CustomerSite @relation(fields: [tenantId, customerSiteId], references: [tenantId, id], onDelete: Restrict)
 
-  /// Destino de FK compuestas (órdenes del Hito 3).
+  workOrders WorkOrder[]
+
   @@unique([tenantId, id])
+  /// Destino de la FK de órdenes: el equipo de una orden es de la misma sede (y empresa).
+  @@unique([tenantId, customerSiteId, id])
   @@index([tenantId, customerSiteId])
   @@index([tenantId, createdAt])
   @@index([searchText(ops: raw("gin_trgm_ops"))], type: Gin)
   @@map("equipment")
+}
+
+/// Orden de trabajo / visita (especificación §5.3). Un equipo por orden, o
+/// ninguno mientras está «por identificar» (decisión 1 del plan del Hito 3).
+model WorkOrder {
+  id                    String            @id @default(uuid(7)) @db.Uuid
+  tenantId              String            @map("tenant_id") @db.Uuid
+  /// Correlativo por empresa (#0001), para hablar por teléfono. Lo asigna `tenant_counters`.
+  number                Int
+  customerSiteId        String            @map("customer_site_id") @db.Uuid
+  /// Nulo = equipo por identificar.
+  equipmentId           String?           @map("equipment_id") @db.Uuid
+  serviceType           ServiceType       @map("service_type")
+  priority              WorkOrderPriority @default(NORMAL)
+  status                WorkOrderStatus   @default(DRAFT)
+  /// Qué hay que hacer o qué reporta el cliente.
+  description           String            @db.Text
+  /// Día de la visita, en la zona horaria de la empresa.
+  scheduledDate         DateTime?         @map("scheduled_date") @db.Date
+  /// Ventana horaria opcional (hora local de la empresa).
+  windowStart           DateTime?         @map("window_start") @db.Time(0)
+  windowEnd             DateTime?         @map("window_end") @db.Time(0)
+  assignedMembershipId  String?           @map("assigned_membership_id") @db.Uuid
+  /// Qué se hizo (obligatorio para finalizar).
+  resultSummary         String?           @map("result_summary") @db.Text
+  /// Materiales usados, una línea por material («2 · Filtro …»). Sin stock ni precios.
+  materials             String?           @db.Text
+  startedAt             DateTime?         @map("started_at") @db.Timestamptz(6)
+  completedAt           DateTime?         @map("completed_at") @db.Timestamptz(6)
+  /// Control de concurrencia optimista: cada cambio la incrementa.
+  version               Int               @default(1)
+  createdByMembershipId String            @map("created_by_membership_id") @db.Uuid
+  createdAt             DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant    Tenant                   @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  site      CustomerSite             @relation(fields: [tenantId, customerSiteId], references: [tenantId, id], onDelete: Restrict)
+  equipment Equipment?               @relation(fields: [tenantId, customerSiteId, equipmentId], references: [tenantId, customerSiteId, id], onDelete: Restrict)
+  assignee  TenantMembership?        @relation("WorkOrderAssignee", fields: [tenantId, assignedMembershipId], references: [tenantId, id], onDelete: Restrict)
+  createdBy TenantMembership         @relation("WorkOrderCreator", fields: [tenantId, createdByMembershipId], references: [tenantId, id], onDelete: Restrict)
+  checklist WorkOrderChecklistItem[]
+  events    WorkOrderEvent[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, number])
+  @@index([tenantId, status])
+  @@index([tenantId, scheduledDate])
+  @@index([tenantId, assignedMembershipId, scheduledDate])
+  @@index([tenantId, equipmentId])
+  @@index([tenantId, customerSiteId])
+  @@map("work_orders")
+}
+
+/// Ítem del checklist de una orden, copiado de la plantilla del tipo de servicio al crearla.
+model WorkOrderChecklistItem {
+  id                 String    @id @default(uuid(7)) @db.Uuid
+  tenantId           String    @map("tenant_id") @db.Uuid
+  workOrderId        String    @map("work_order_id") @db.Uuid
+  position           Int
+  label              String    @db.VarChar(160)
+  required           Boolean   @default(true)
+  done               Boolean   @default(false)
+  note               String?   @db.VarChar(500)
+  doneByMembershipId String?   @map("done_by_membership_id") @db.Uuid
+  doneAt             DateTime? @map("done_at") @db.Timestamptz(6)
+
+  workOrder WorkOrder         @relation(fields: [tenantId, workOrderId], references: [tenantId, id], onDelete: Cascade)
+  doneBy    TenantMembership? @relation(fields: [tenantId, doneByMembershipId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([workOrderId, position])
+  @@index([tenantId, workOrderId])
+  @@map("work_order_checklist_items")
+}
+
+/// Historial de una orden: quién hizo qué y cuándo. Solo se agrega (la API no puede editarlo ni borrarlo).
+model WorkOrderEvent {
+  id                String             @id @default(uuid(7)) @db.Uuid
+  tenantId          String             @map("tenant_id") @db.Uuid
+  workOrderId       String             @map("work_order_id") @db.Uuid
+  kind              WorkOrderEventKind
+  fromStatus        WorkOrderStatus?   @map("from_status")
+  toStatus          WorkOrderStatus?   @map("to_status")
+  /// Motivo (pausa, cancelación, trabajo adicional) o detalle del cambio.
+  reason            String?            @db.Text
+  actorMembershipId String             @map("actor_membership_id") @db.Uuid
+  createdAt         DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  workOrder WorkOrder        @relation(fields: [tenantId, workOrderId], references: [tenantId, id], onDelete: Restrict)
+  actor     TenantMembership @relation(fields: [tenantId, actorMembershipId], references: [tenantId, id], onDelete: Restrict)
+
+  @@index([tenantId, workOrderId, createdAt])
+  @@map("work_order_events")
+}
+
+/// Contadores por empresa (p. ej. número de orden). Se incrementan con un upsert atómico.
+model TenantCounter {
+  tenantId String @map("tenant_id") @db.Uuid
+  name     String @db.VarChar(40)
+  value    Int
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@id([tenantId, name])
+  @@map("tenant_counters")
 }

@@ -91,6 +91,41 @@ describe('Datos demo (integración con PostgreSQL)', () => {
     expect(incomplete?.site.customer.displayName).toBe('Juan Pérez');
   });
 
+  it('cada empresa tiene órdenes en todos los estados, con visitas de hoy para el técnico', async () => {
+    const orders = await ctx.admin.workOrder.findMany({
+      where: { tenant: { slug: 'climasur' } },
+      select: {
+        number: true,
+        status: true,
+        scheduledDate: true,
+        assignee: { select: { user: { select: { email: true } } } },
+        _count: { select: { checklist: true, events: true } },
+      },
+      orderBy: { number: 'asc' },
+    });
+    expect(orders.map((o) => o.number)).toEqual(orders.map((_, i) => i + 1));
+    expect(new Set(orders.map((o) => o.status))).toEqual(
+      new Set(['DRAFT', 'SCHEDULED', 'IN_PROGRESS', 'ON_HOLD', 'WAITING_APPROVAL', 'COMPLETED', 'CANCELLED']),
+    );
+    // Cada orden tiene checklist y al menos el evento de alta.
+    for (const order of orders) {
+      expect(order._count.checklist).toBeGreaterThan(0);
+      expect(order._count.events).toBeGreaterThan(0);
+    }
+
+    // «Hoy» en la zona de la empresa, el mismo día en que corrió el seed.
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Argentina/Buenos_Aires' }).format(new Date());
+    const diegoToday = orders.filter(
+      (o) =>
+        o.assignee?.user.email === 'diego@climasur.example' && o.scheduledDate?.toISOString().slice(0, 10) === today,
+    );
+    expect(diegoToday.length).toBeGreaterThanOrEqual(2);
+
+    // El contador sigue después de la última orden demo.
+    const counter = await ctx.admin.tenantCounter.findFirstOrThrow({ where: { tenant: { slug: 'climasur' } } });
+    expect(counter.value).toBe(orders.length);
+  });
+
   it('es idempotente y no toca datos que no son demo', async () => {
     await request(http).post('/api/v1/auth/register').send(registration({ slug: 'real-sa' })).expect(201);
 
