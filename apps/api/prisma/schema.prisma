@@ -398,6 +398,8 @@ model WorkOrderEvent {
   toStatus          WorkOrderStatus?   @map("to_status")
   /// Motivo (pausa, cancelación, trabajo adicional) o detalle del cambio.
   reason            String?            @db.Text
+  /// Antes y después de un cambio de técnico, agenda o equipo (`{ from, to }`, copia inmutable).
+  changes           Json?
   actorMembershipId String             @map("actor_membership_id") @db.Uuid
   createdAt         DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
 

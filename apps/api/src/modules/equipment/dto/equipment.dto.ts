@@ -113,7 +113,7 @@ export class EquipmentPageResponse extends PageMeta {
   @ApiProperty({ type: [EquipmentSummaryResponse] }) items: EquipmentSummaryResponse[];
 }
 
-/** Ficha del equipo. El historial de órdenes llega en el Hito 3. */
+/** Ficha del equipo. Su historial de órdenes: `GET /equipment/:id/history`. */
 export class EquipmentResponse extends EquipmentSummaryResponse {
   @ApiProperty({ nullable: true, type: String }) notes: string | null;
   @ApiProperty({ format: 'date-time' }) createdAt: Date;
