@@ -620,26 +620,34 @@ describe('Órdenes: API de la oficina (integración con PostgreSQL)', () => {
       const noChecklist = await move(order, 'COMPLETED').expect(422);
       expect(noChecklist.body.error.code).toBe('CHECKLIST_INCOMPLETE');
 
-      // El checklist y el resultado se cargan por API en el incremento 3.
-      await ctx.admin.workOrderChecklistItem.updateMany({
-        where: { workOrderId: order.id, required: true },
-        data: {
-          done: true,
-          doneAt: new Date(),
-          doneByMembershipId: diegoId,
-        },
-      });
+      // La oficina también carga los pasos y el resultado.
+      for (const item of order.checklist.filter((i) => i.required)) {
+        await api()
+          .put(`/work-orders/${order.id}/checklist/${item.id}`, { done: true })
+          .expect(200);
+      }
       const noResult = await move(order, 'COMPLETED').expect(422);
       expect(noResult.body.error.code).toBe('RESULT_REQUIRED');
 
-      await ctx.admin.workOrder.update({
-        where: { id: order.id },
-        data: { resultSummary: 'Se cambió el capacitor' },
+      const report = await api()
+        .put(`/work-orders/${order.id}/report`, {
+          resultSummary: 'Se cambió el capacitor',
+          materials: [{ quantity: '1', description: 'Capacitor de marcha' }],
+        })
+        .expect(200);
+      expect(report.body).toEqual({
+        resultSummary: 'Se cambió el capacitor',
+        materials: [{ quantity: '1', description: 'Capacitor de marcha' }],
       });
       const { body } = await move(order, 'COMPLETED').expect(200);
-      expect(body.status).toBe('COMPLETED');
+      expect(body).toMatchObject({
+        status: 'COMPLETED',
+        version: order.version + 1,
+        materials: [{ quantity: '1', description: 'Capacitor de marcha' }],
+      });
       expect(body.completedAt).not.toBeNull();
       expect(body.allowedTransitions).toEqual([]);
+      expect(body.checklist[0].doneBy).not.toBeNull();
     });
   });
 
@@ -716,7 +724,7 @@ describe('Órdenes: API de la oficina (integración con PostgreSQL)', () => {
       await api(ana).get(`/work-orders/${order.id}`).expect(200);
     });
 
-    it('el técnico no entra a las rutas de la oficina, ni a su propia orden', async () => {
+    it('el técnico no entra a las rutas de la oficina, ni con su propia orden', async () => {
       const order = await scheduled({ equipmentId: local.equipmentId });
       const path = `/work-orders/${order.id}`;
       const tech = api(technician);
@@ -726,6 +734,8 @@ describe('Órdenes: API de la oficina (integración con PostgreSQL)', () => {
         tech.post('/work-orders', newOrder()),
         tech.patch(path, { version: 1 }),
         tech.put(`${path}/schedule`, { version: 1 }),
+        tech.put(`${path}/checklist/${order.checklist[0]!.id}`, { done: true }),
+        tech.put(`${path}/report`, { resultSummary: 'x' }),
         tech.post(`${path}/transitions`, { version: 1, to: 'IN_PROGRESS' }),
         tech.get(`/equipment/${local.equipmentId}/history`),
       ];

@@ -1,12 +1,14 @@
 import { dateFromDb, timeFromDb } from '../../common/local-date.js';
 import type { Prisma } from '../../generated/prisma/client.js';
 import type { Tx } from '../../prisma/scoped-db.js';
+import { parseMaterials } from './domain/materials.js';
 import {
   availableTransitions,
   requiresReason,
   type TransitionActor,
 } from './domain/work-order-status.js';
 import type {
+  ChecklistItemResponse,
   EquipmentHistoryItemResponse,
   WorkOrderEventChanges,
   WorkOrderPersonResponse,
@@ -17,7 +19,7 @@ import { workOrderNotFound } from './work-order-errors.js';
 
 /** Columnas de las respuestas de órdenes y su traducción a los DTO. */
 
-const PERSON_SELECT = {
+export const PERSON_SELECT = {
   id: true,
   user: { select: { displayName: true } },
 } satisfies Prisma.TenantMembershipSelect;
@@ -44,6 +46,17 @@ const LAST_STATUS_EVENT = {
   select: { reason: true },
 } satisfies Prisma.WorkOrder$eventsArgs;
 
+export const CHECKLIST_ITEM_SELECT = {
+  id: true,
+  position: true,
+  label: true,
+  required: true,
+  done: true,
+  note: true,
+  doneAt: true,
+  doneBy: { select: PERSON_SELECT },
+} satisfies Prisma.WorkOrderChecklistItemSelect;
+
 const SITE_FIELDS = {
   id: true,
   name: true,
@@ -58,6 +71,13 @@ export const EQUIPMENT_SELECT = {
   brand: true,
   model: true,
   location: true,
+} satisfies Prisma.EquipmentSelect;
+
+export const EQUIPMENT_DETAIL_SELECT = {
+  ...EQUIPMENT_SELECT,
+  serialNumber: true,
+  capacityValue: true,
+  capacityUnit: true,
 } satisfies Prisma.EquipmentSelect;
 
 export const SUMMARY_SELECT = {
@@ -105,26 +125,10 @@ const DETAIL_SELECT = {
       },
     },
   },
-  equipment: {
-    select: {
-      ...EQUIPMENT_SELECT,
-      serialNumber: true,
-      capacityValue: true,
-      capacityUnit: true,
-    },
-  },
+  equipment: { select: EQUIPMENT_DETAIL_SELECT },
   checklist: {
     orderBy: { position: 'asc' },
-    select: {
-      id: true,
-      position: true,
-      label: true,
-      required: true,
-      done: true,
-      note: true,
-      doneAt: true,
-      doneBy: { select: PERSON_SELECT },
-    },
+    select: CHECKLIST_ITEM_SELECT,
   },
   events: {
     // Los eventos de una misma operación comparten hora: el cambio de estado va
@@ -148,12 +152,12 @@ type PersonRow = NonNullable<BaseRow['assignee']>;
 type SummaryRow = Prisma.WorkOrderGetPayload<{ select: typeof SUMMARY_SELECT }>;
 type HistoryRow = Prisma.WorkOrderGetPayload<{ select: typeof HISTORY_SELECT }>;
 
-const toPerson = ({ id, user }: PersonRow): WorkOrderPersonResponse => ({
+export const toPerson = ({ id, user }: PersonRow): WorkOrderPersonResponse => ({
   id,
   displayName: user.displayName,
 });
 
-const toPersonOrNull = (person: PersonRow | null) =>
+export const toPersonOrNull = (person: PersonRow | null) =>
   person ? toPerson(person) : null;
 
 /** Fechas y horas como texto, y la persona asignada. */
@@ -165,7 +169,10 @@ const localFields = (row: BaseRow) => ({
 });
 
 /** `today` es el día de la empresa, no el del servidor. */
-const isOverdue = (row: BaseRow, today: string) =>
+export const isOverdue = (
+  row: Pick<BaseRow, 'status' | 'scheduledDate'>,
+  today: string,
+) =>
   row.status === 'SCHEDULED' &&
   row.scheduledDate !== null &&
   dateFromDb(row.scheduledDate) < today;
@@ -189,9 +196,17 @@ export function toHistoryItem({
   return {
     ...row,
     ...localFields(row),
+    materials: parseMaterials(row.materials),
     statusReason: events[0]?.reason ?? null,
   };
 }
+
+export const toChecklistItem = ({
+  doneBy,
+  ...item
+}: Prisma.WorkOrderChecklistItemGetPayload<{
+  select: typeof CHECKLIST_ITEM_SELECT;
+}>): ChecklistItemResponse => ({ ...item, doneBy: toPersonOrNull(doneBy) });
 
 /** Ficha completa, con los pasos que puede dar quien consulta. */
 export async function loadDetail(
@@ -217,10 +232,8 @@ export async function loadDetail(
     overdue: isOverdue(row, scope.today),
     createdBy: toPerson(createdBy),
     equipment: equipment ? toEquipmentDetail(equipment) : null,
-    checklist: checklist.map((item) => ({
-      ...item,
-      doneBy: toPersonOrNull(item.doneBy),
-    })),
+    materials: parseMaterials(order.materials),
+    checklist: checklist.map(toChecklistItem),
     events: events.map(({ changes, actor, ...event }) => ({
       ...event,
       // Lo escribe solo WorkOrdersService, con esta forma (y un CHECK en la base).
@@ -233,13 +246,11 @@ export async function loadDetail(
   };
 }
 
-function toEquipmentDetail({
+export function toEquipmentDetail({
   capacityValue,
   capacityUnit,
   ...equipment
-}: NonNullable<
-  Prisma.WorkOrderGetPayload<{ select: typeof DETAIL_SELECT }>['equipment']
->) {
+}: Prisma.EquipmentGetPayload<{ select: typeof EQUIPMENT_DETAIL_SELECT }>) {
   return {
     ...equipment,
     capacity:

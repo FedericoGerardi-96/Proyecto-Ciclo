@@ -5,11 +5,12 @@ import {
   OmitType,
   PickType,
 } from '@nestjs/swagger';
-import { Transform } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsArray,
   IsBoolean,
+  IsDefined,
   IsEnum,
   IsIn,
   IsInt,
@@ -18,7 +19,9 @@ import {
   IsUUID,
   Matches,
   Min,
+  NotContains,
   ValidateIf,
+  ValidateNested,
 } from 'class-validator';
 import {
   OptionalText,
@@ -35,9 +38,16 @@ import {
   WorkOrderStatus,
 } from '../../../generated/prisma/enums.js';
 import { CapacityResponse } from '../../equipment/dto/equipment.dto.js';
+import {
+  MATERIAL_SEPARATOR,
+  MATERIALS_MAX_LINES,
+} from '../domain/materials.js';
 
 export const DESCRIPTION_MAX = 2000;
 export const REASON_MAX = 1000;
+/** Iguales a los CHECK y tipos de la base. */
+export const RESULT_MAX = 4000;
+export const CHECKLIST_NOTE_MAX = 500;
 
 /** `?status=ON_HOLD,WAITING_APPROVAL` o `?status=ON_HOLD&status=…` → lista. */
 const toList = ({ value }: { value: unknown }) =>
@@ -184,6 +194,63 @@ export class TransitionWorkOrderDto extends VersionedDto {
     description: 'Obligatorio para pausar, pedir aprobación y cancelar',
   })
   reason?: string | null;
+}
+
+/** Un paso del checklist; se guarda solo, apenas se toca (plan, §8). */
+export class UpdateChecklistItemDto {
+  @ApiPropertyOptional({
+    description:
+      'Hecho o no. Repetir el mismo valor no cambia quién ni cuándo lo marcó',
+  })
+  @ValidateIf((_, value) => value !== undefined)
+  @IsBoolean()
+  done?: boolean;
+
+  @OptionalText(CHECKLIST_NOTE_MAX, {
+    description: 'Ausente = sin cambios; vacío o null = sin nota',
+  })
+  note?: string | null;
+}
+
+export class MaterialLineDto {
+  @RequiredText(20, { example: '2' })
+  @NotContains(MATERIAL_SEPARATOR.trim(), {
+    message: '$property no puede contener «·»',
+  })
+  @Matches(/^[^\n]*$/, { message: '$property debe ser una sola línea' })
+  quantity: string;
+
+  @RequiredText(200, { example: 'Filtro de aire' })
+  @Matches(/^[^\n]*$/, { message: '$property debe ser una sola línea' })
+  description: string;
+}
+
+/** Qué se hizo y con qué. Campo ausente = sin cambios. */
+export class WorkReportDto {
+  @OptionalText(RESULT_MAX, {
+    description: 'Obligatorio para finalizar. Vacío o null = sin escribir',
+  })
+  resultSummary?: string | null;
+
+  @ApiPropertyOptional({
+    type: [MaterialLineDto],
+    maxItems: MATERIALS_MAX_LINES,
+    description: 'Reemplaza la lista completa; [] = sin materiales',
+  })
+  @ValidateIf((_, value) => value !== undefined)
+  @IsArray()
+  @ArrayMaxSize(MATERIALS_MAX_LINES)
+  @ValidateNested({ each: true })
+  @Type(() => MaterialLineDto)
+  materials?: MaterialLineDto[];
+}
+
+/** El técnico identifica el equipo de una visita que no lo tenía. */
+export class LinkEquipmentDto extends VersionedDto {
+  @ApiProperty({ format: 'uuid', description: 'Equipo de la sede de la visita' })
+  @IsDefined()
+  @IsUUID()
+  equipmentId: string;
 }
 
 export const WORK_ORDER_SORTS = ['recent', 'schedule'] as const;
@@ -375,6 +442,18 @@ export class WorkOrderEquipmentDetailResponse extends WorkOrderEquipmentResponse
   capacity: CapacityResponse | null;
 }
 
+export class MaterialLineResponse {
+  @ApiProperty({ example: '2', description: 'Vacío si se cargó sin cantidad' })
+  quantity: string;
+  @ApiProperty({ example: 'Filtro de aire' }) description: string;
+}
+
+export class WorkReportResponse {
+  @ApiProperty({ nullable: true, type: String }) resultSummary: string | null;
+  @ApiProperty({ type: [MaterialLineResponse] })
+  materials: MaterialLineResponse[];
+}
+
 export class ChecklistItemResponse {
   @ApiProperty({ format: 'uuid' }) id: string;
   @ApiProperty({ example: 1 }) position: number;
@@ -456,7 +535,8 @@ export class WorkOrderResponse extends OmitType(WorkOrderSummaryResponse, [
   @ApiProperty({ nullable: true, type: WorkOrderEquipmentDetailResponse })
   equipment: WorkOrderEquipmentDetailResponse | null;
   @ApiProperty({ nullable: true, type: String }) resultSummary: string | null;
-  @ApiProperty({ nullable: true, type: String }) materials: string | null;
+  @ApiProperty({ type: [MaterialLineResponse] })
+  materials: MaterialLineResponse[];
   @ApiProperty({ nullable: true, type: String, format: 'date-time' })
   startedAt: Date | null;
   @ApiProperty({ type: WorkOrderPersonResponse })
@@ -480,7 +560,8 @@ export class WorkOrderResponse extends OmitType(WorkOrderSummaryResponse, [
 /** Una intervención en el historial de un equipo. */
 export class EquipmentHistoryItemResponse extends WorkOrderBaseResponse {
   @ApiProperty({ nullable: true, type: String }) resultSummary: string | null;
-  @ApiProperty({ nullable: true, type: String }) materials: string | null;
+  @ApiProperty({ type: [MaterialLineResponse] })
+  materials: MaterialLineResponse[];
 }
 
 export class EquipmentHistoryPageResponse extends PageMeta {

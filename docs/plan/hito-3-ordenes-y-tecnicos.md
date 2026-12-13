@@ -1,6 +1,6 @@
 # Hito 3 — Órdenes y técnicos: plan
 
-> Estado: **en curso** · Última revisión: 12/12/2026 · Anterior: [Hito 2](hito-2-clientes-sedes-equipos.md)
+> Estado: **en curso** · Última revisión: 13/12/2026 · Anterior: [Hito 2](hito-2-clientes-sedes-equipos.md)
 > Entregable del hito (especificación §16): flujo vertical completo, desde la orden hasta la intervención cerrada.
 > Historias: HU-03 «Trabajo móvil» y HU-05 «Aislamiento» (§17). Flujos: §5.3 y §5.4. Criterios: §15.3.
 
@@ -80,8 +80,16 @@ tenant_counters        (tenant_id, name, value)   -- número correlativo, increm
    - **Historial con antes y después:** `work_order_events.changes` guarda una copia de la agenda, el técnico o el equipo. Los cambios de descripción, prioridad, sede o servicio no generan evento.
    - **Atrasada** no es un estado: es una orden agendada para un día que ya pasó, según la zona horaria de la empresa.
    - La ficha devuelve `allowedTransitions` para que la interfaz muestre solo los pasos posibles.
-   - **Pendiente:** la oficina puede finalizar, pero el checklist, el resultado y los materiales se cargan recién con el incremento 3. El aviso de visitas superpuestas lo arma la interfaz con el listado filtrado por técnico y día.
-3. **API del técnico:** «mis visitas» (hoy / próximas / historial), ficha de visita con los datos permitidos del cliente, sede y equipo, checklist, resultado, materiales (estos tres, también para la oficina) y transiciones propias. Tests negativos: orden de otro técnico, orden reasignada, IDs de otra empresa.
+   - El aviso de visitas superpuestas lo arma la interfaz con el listado filtrado por técnico y día.
+3. ✅ **API del técnico** (13/12/2026): rutas propias en `/my-visits` para cualquier rol, solo con las visitas asignadas a quien consulta (en una empresa chica el dueño también sale a la calle). 15 tests de integración nuevos (`visits-api.int-spec.ts`) y el cierre de la oficina ahora probado por API.
+   - `GET /my-visits`: visitas abiertas por día y horario, con el día de hoy de la empresa; la app arma Hoy, Pendientes de días anteriores y Próximas. `GET /my-visits/history`: finalizadas y canceladas.
+   - `GET /my-visits/:id`: cómo llegar (dirección, indicaciones, contacto y teléfono), qué hacer, el equipo con sus últimas 5 intervenciones finalizadas, los pasos y lo cargado. **Sin** email ni notas del cliente, sin ids para navegar sus datos y sin el historial interno de la orden.
+   - Trabajo: `PUT …/checklist/:itemId` (marcar, desmarcar, nota) y `PUT …/report` (resultado y materiales). También para la oficina en `/work-orders/:id/…`. **Idempotentes y sin versión:** guardar un paso no hace fallar la próxima decisión, y reintentar por mala conexión deja todo igual (no cambia quién ni cuándo marcó). Solo con la visita empezada y abierta (`WORK_NOT_STARTED`, `WORK_ORDER_CLOSED`); en pausa se puede seguir anotando.
+   - **Materiales** como lista `{ quantity, description }` (cambia también en las respuestas de la oficina); en la base siguen como una línea por material.
+   - Estados: empezar, pausar y retomar, pedir aprobación y finalizar. Cancelar, quitar de la agenda o retomar una espera de aprobación es de la oficina (403 `TRANSITION_NOT_ALLOWED`).
+   - **Equipo por identificar:** `GET …/site-equipment` lista los equipos de esa sede y `PUT …/equipment` vincula uno, solo si la orden no tenía (no pisa la elección de la oficina, 409 `WORK_ORDER_HAS_EQUIPMENT`). Queda en el historial de la orden.
+   - **Aislamiento:** una visita de otra persona, reasignada, en borrador o de otra empresa responde 404, igual que una inexistente. La reasignada tampoco aparece en el historial de quien la tenía (decisión 5).
+   - **Pendiente para la interfaz:** el diseño muestra «Carlos Gómez se la pasó a Lucía Benítez» cuando reasignan una visita abierta. La API responde 404 sin decir a quién (no revela datos de una orden que ya no es suya); la pantalla puede decir «Esta visita ya no es tuya» sin nombres. Crear un equipo nuevo desde la visita queda fuera.
 4. **Pantallas de coordinación** (requiere diseño): órdenes (listado y filtros), alta desde el equipo/sede o desde cero, ficha con línea de tiempo, agenda simple (lista por día y técnico), historial real en la ficha del equipo, inicio con órdenes de hoy y por asignar.
 5. **Pantallas del técnico** (requiere diseño, mobile-first): Hoy / Próximas / Historial, detalle de visita (llamar, cómo llegar, acceso, equipo e historial), ejecutar (checklist táctil, observaciones, materiales), pausar/finalizar con validación y confirmación real, error de red con reintento seguro (§15.3).
 6. **Cierre del hito:** pruebas E2E de interfaz del flujo vertical (propietario crea y asigna → técnico ejecuta en viewport de celular → historial del equipo), propuesta: Playwright, gratuito y local. Revisión de accesibilidad y documentación.
