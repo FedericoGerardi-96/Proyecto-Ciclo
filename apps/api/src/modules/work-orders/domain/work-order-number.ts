@@ -25,3 +25,12 @@ export async function nextWorkOrderNumber(
 export function formatWorkOrderNumber(n: number): string {
   return `#${String(n).padStart(4, '0')}`;
 }
+
+const MAX_NUMBER = 2_147_483_647; // INTEGER en la base
+
+/** Número de orden en una palabra de búsqueda («42», «0042», «#0042»), o null. */
+export function orderNumberFromTerm(term: string): number | null {
+  if (!/^#?\d{1,10}$/.test(term)) return null;
+  const number = Number(term.replace('#', ''));
+  return number > 0 && number <= MAX_NUMBER ? number : null;
+}

@@ -1,6 +1,6 @@
 # Hito 3 — Órdenes y técnicos: plan
 
-> Estado: **en curso** · Última revisión: 08/12/2026 · Anterior: [Hito 2](hito-2-clientes-sedes-equipos.md)
+> Estado: **en curso** · Última revisión: 12/12/2026 · Anterior: [Hito 2](hito-2-clientes-sedes-equipos.md)
 > Entregable del hito (especificación §16): flujo vertical completo, desde la orden hasta la intervención cerrada.
 > Historias: HU-03 «Trabajo móvil» y HU-05 «Aislamiento» (§17). Flujos: §5.3 y §5.4. Criterios: §15.3.
 
@@ -70,8 +70,18 @@ tenant_counters        (tenant_id, name, value)   -- número correlativo, increm
    - **Equipo movido de sede:** sus órdenes lo acompañan (`ON UPDATE CASCADE` en la FK compuesta), así el historial del equipo queda en un solo lugar.
    - **Checklist completo al finalizar:** lo valida el dominio (no un CHECK, porque depende de otra tabla).
    - **Frío Norte** no tiene técnicos activos en la demo (Martín está invitado): sus órdenes las hace el dueño, Bruno.
-2. **API de órdenes (coordinación):** listado con filtros (estado, técnico, fecha, cliente/equipo, búsqueda por número), alta, ficha con eventos, edición, asignación y transiciones con `version`. Historial del equipo (`GET /equipment/:id/history`). Tests de integración: permisos, aislamiento (orden de A con equipo de B), concurrencia (409).
-3. **API del técnico:** «mis visitas» (hoy / próximas / historial), ficha de visita con los datos permitidos del cliente, sede y equipo, checklist, notas, materiales y transiciones propias. Tests negativos: orden de otro técnico, orden reasignada, IDs de otra empresa.
+2. ✅ **API de órdenes (coordinación)** (12/12/2026): módulo `work-orders`, solo para propietario y coordinador. 49 tests de integración nuevos (`work-orders-api.int-spec.ts` y uno en `work-orders-model.int-spec.ts`): permisos, aislamiento, concurrencia, filtros y reglas de cada cambio.
+   - `GET /work-orders`: filtros por estado (uno o varios), técnico, rango de días, cliente, sede, equipo y atrasadas; búsqueda por número (`#42` exacto), cliente, teléfono o dirección; orden por número o por agenda.
+   - `POST /work-orders` y `PUT /work-orders/:id/schedule`: **con fecha y técnico queda agendada; si falta alguno, sin agendar.** Agendar, reprogramar y reasignar son una sola operación. Una orden en curso no se reasigna: primero se pausa.
+   - `PATCH /work-orders/:id`: datos del trabajo. La sede y el tipo de servicio solo cambian antes de empezar (el checklist se renueva con el servicio); al cambiar de sede, el equipo queda por identificar.
+   - `POST /work-orders/:id/transitions`: el resto de los estados. Quitar de la agenda libera el día y al técnico.
+   - `GET /equipment/:id/history`: órdenes del equipo, las más nuevas primero.
+   - **Concurrencia:** cada cambio bloquea la orden y compara `version`; si otra persona la cambió, responde 409 `WORK_ORDER_CHANGED`.
+   - **Historial con antes y después:** `work_order_events.changes` guarda una copia de la agenda, el técnico o el equipo. Los cambios de descripción, prioridad, sede o servicio no generan evento.
+   - **Atrasada** no es un estado: es una orden agendada para un día que ya pasó, según la zona horaria de la empresa.
+   - La ficha devuelve `allowedTransitions` para que la interfaz muestre solo los pasos posibles.
+   - **Pendiente:** la oficina puede finalizar, pero el checklist, el resultado y los materiales se cargan recién con el incremento 3. El aviso de visitas superpuestas lo arma la interfaz con el listado filtrado por técnico y día.
+3. **API del técnico:** «mis visitas» (hoy / próximas / historial), ficha de visita con los datos permitidos del cliente, sede y equipo, checklist, resultado, materiales (estos tres, también para la oficina) y transiciones propias. Tests negativos: orden de otro técnico, orden reasignada, IDs de otra empresa.
 4. **Pantallas de coordinación** (requiere diseño): órdenes (listado y filtros), alta desde el equipo/sede o desde cero, ficha con línea de tiempo, agenda simple (lista por día y técnico), historial real en la ficha del equipo, inicio con órdenes de hoy y por asignar.
 5. **Pantallas del técnico** (requiere diseño, mobile-first): Hoy / Próximas / Historial, detalle de visita (llamar, cómo llegar, acceso, equipo e historial), ejecutar (checklist táctil, observaciones, materiales), pausar/finalizar con validación y confirmación real, error de red con reintento seguro (§15.3).
 6. **Cierre del hito:** pruebas E2E de interfaz del flujo vertical (propietario crea y asigna → técnico ejecuta en viewport de celular → historial del equipo), propuesta: Playwright, gratuito y local. Revisión de accesibilidad y documentación.

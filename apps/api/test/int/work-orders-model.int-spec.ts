@@ -429,6 +429,37 @@ describe('Órdenes: modelo (integración con PostgreSQL)', () => {
       ).rejects.toThrow(/permission denied/i);
     });
 
+    it('el antes y después de un evento solo acompaña cambios de técnico, agenda o equipo', async () => {
+      const order = await ctx.admin.workOrder.create({ data: draft(climaSur) });
+      const base = {
+        tenantId: climaSur.tenantId,
+        workOrderId: order.id,
+        actorMembershipId: climaSur.ownerId,
+      };
+      await ctx.admin.workOrderEvent.create({
+        data: {
+          ...base,
+          kind: 'SCHEDULE_CHANGED',
+          changes: { from: null, to: { scheduledDate: '2026-12-17' } },
+        },
+      });
+      await expect(
+        ctx.admin.workOrderEvent.create({
+          data: {
+            ...base,
+            kind: 'CREATED',
+            toStatus: 'DRAFT',
+            changes: { from: null, to: null },
+          },
+        }),
+      ).rejects.toThrow(/work_order_events_changes_chk/);
+      await expect(
+        ctx.admin.workOrderEvent.create({
+          data: { ...base, kind: 'SCHEDULE_CHANGED', changes: { to: null } },
+        }),
+      ).rejects.toThrow(/work_order_events_changes_chk/);
+    });
+
     it('cada empresa ve solo sus órdenes, checklist y eventos, y no toca los ajenos', async () => {
       const foreign = await ctx.admin.workOrder.create({
         data: draft(frioNorte),
