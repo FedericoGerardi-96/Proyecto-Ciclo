@@ -14,20 +14,29 @@ import {
   equipmentType,
   formatCapacity,
   isNotFound,
+  type Page,
   siteTitle,
   telHref,
 } from '../business';
 import { type Crumb, Crumbs } from '../crumbs';
 import { LoadError, Loading, NotFound } from '../states';
+import { OrderTags, tenantToday } from '../../work-orders/order-ui';
+import {
+  type EquipmentHistoryItem,
+  momentText,
+  orderNumber,
+  relativeDay,
+  serviceLabel,
+} from '../../work-orders/work-orders';
 
 /**
  * Ficha del equipo (diseño Gestión, vista «equipo»): datos de placa (lo que
  * falta se ve como «Sin dato», sin que parezca un error), dónde está y el
- * historial de servicio, vacío hasta que lleguen las órdenes (Hito 3).
+ * historial de servicio: sus órdenes, las más nuevas primero (Hito 3).
  */
 @Component({
   selector: 'ciclo-equipment-page',
-  imports: [RouterLink, Icon, Crumbs, Loading, LoadError, NotFound],
+  imports: [RouterLink, Icon, Crumbs, Loading, LoadError, NotFound, OrderTags],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './equipment.page.html',
   host: { class: 'flex flex-col gap-5 lg:gap-6' },
@@ -45,6 +54,41 @@ export class EquipmentPage {
     this.equipment.hasValue()
       ? `${API}/customers/${this.equipment.value().site.customer.id}`
       : undefined,
+  );
+
+  /** Historial de servicio: las últimas 20 órdenes del equipo. */
+  protected readonly history = httpResource<Page<EquipmentHistoryItem>>(() => ({
+    url: `${API}/equipment/${this.equipmentId()}/history`,
+    params: { pageSize: 20 },
+  }));
+  private readonly today = tenantToday();
+
+  protected readonly historyItems = computed(() => {
+    if (!this.history.hasValue()) return [];
+    const tz = this.context.tenant()?.timezone;
+    return this.history.value().items.map((o) => ({
+      id: o.id,
+      number: orderNumber(o.number),
+      title: serviceLabel(o.serviceType),
+      status: o.status,
+      priority: o.priority,
+      // Atrasada: agendada para un día que ya pasó y nadie la empezó.
+      overdue: o.status === 'SCHEDULED' && !!o.scheduledDate && o.scheduledDate < this.today(),
+      when: o.completedAt
+        ? `Finalizada ${momentText(o.completedAt, tz, this.today())}`
+        : o.scheduledDate
+          ? relativeDay(o.scheduledDate, this.today())
+          : 'Sin fecha',
+      assignee: o.assignee?.displayName ?? null,
+      text: o.status === 'COMPLETED' ? (o.resultSummary ?? o.description) : o.description,
+      reason: o.status === 'CANCELLED' ? o.statusReason : null,
+      materials: o.materials
+        .map((m) => (m.quantity ? `${m.quantity} × ${m.description}` : m.description))
+        .join(' · '),
+    }));
+  });
+  protected readonly historyMore = computed(() =>
+    this.history.hasValue() ? this.history.value().total > this.history.value().items.length : false,
   );
 
   protected readonly state = computed(() => {

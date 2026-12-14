@@ -29,11 +29,17 @@
             <span class="text-[15px] text-muted">{{ e.subtitle }}</span>
           </div>
         </div>
-        <a
-          [routerLink]="base('equipos', e.id, 'editar')"
-          class="btn btn-secondary focus-ring w-full sm:w-auto"
-          ><ciclo-icon name="pencil" [size]="18" />Editar</a
-        >
+        <div class="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+          <a
+            [routerLink]="base('ordenes', 'nueva')"
+            [queryParams]="{ equipo: e.id }"
+            class="btn btn-primary focus-ring"
+            ><ciclo-icon name="plus" [size]="18" />Nueva orden</a
+          >
+          <a [routerLink]="base('equipos', e.id, 'editar')" class="btn btn-secondary focus-ring"
+            ><ciclo-icon name="pencil" [size]="18" />Editar</a
+          >
+        </div>
       </div>
 
       <div class="flex flex-col gap-5 lg:flex-row lg:items-start lg:gap-6">
@@ -64,39 +70,99 @@
             class="flex flex-col gap-4 rounded-xl border border-line bg-surface p-5"
           >
             <h2 id="ef-hist" class="m-0 text-base font-semibold">Historial de servicio</h2>
-            <ol class="m-0 flex list-none flex-col p-0">
-              <li class="relative flex gap-3 pb-5">
-                <span
-                  aria-hidden="true"
-                  class="absolute top-6 bottom-0 left-[11px] w-0.5 bg-line"
-                ></span>
-                <span
-                  aria-hidden="true"
-                  class="mt-0.5 size-6 flex-none rounded-full border-2 border-dashed border-line-strong bg-surface"
-                ></span>
-                <div class="flex flex-col gap-0.5">
-                  <span class="text-[15px] font-semibold"
-                    >Todavía no hay órdenes para este equipo</span
+            @if (history.error()) {
+              <div role="alert" class="flex flex-wrap items-center gap-3 text-[15px] text-danger">
+                No pudimos cargar el historial.
+                <button type="button" class="btn btn-secondary focus-ring h-10!" (click)="history.reload()">
+                  Reintentar
+                </button>
+              </div>
+            } @else if (!history.hasValue()) {
+              <span role="status" class="text-[15px] text-muted">Cargando el historial…</span>
+            } @else {
+              <ol class="m-0 flex list-none flex-col p-0">
+                @for (h of historyItems(); track h.id) {
+                  <li class="relative flex gap-3 pb-5">
+                    <span
+                      aria-hidden="true"
+                      class="absolute top-6 bottom-0 left-[11px] w-0.5 bg-line"
+                    ></span>
+                    <span
+                      aria-hidden="true"
+                      class="mt-0.5 flex size-6 flex-none items-center justify-center rounded-full"
+                      [class]="h.status === 'COMPLETED' ? 'bg-success text-white' : 'bg-surface-muted text-ink-soft'"
+                    >
+                      @if (h.status === 'COMPLETED') {
+                        <ciclo-icon name="tick" [size]="13" [stroke]="3" />
+                      } @else {
+                        <span class="size-2 rounded-full bg-line-strong"></span>
+                      }
+                    </span>
+                    <div class="flex min-w-0 flex-col gap-0.5">
+                      <span class="flex flex-wrap items-center gap-2">
+                        <a
+                          [routerLink]="base('ordenes', h.id)"
+                          class="focus-ring rounded text-[15px] font-semibold text-primary-ink"
+                          >{{ h.title }} {{ h.number }}</a
+                        >
+                        <ciclo-order-tags [status]="h.status" [overdue]="h.overdue" [priority]="h.priority" />
+                      </span>
+                      <span class="text-sm text-muted"
+                        >{{ h.when }}{{ h.assignee ? ' · ' + h.assignee : '' }}</span
+                      >
+                      <span class="text-sm leading-5 whitespace-pre-line text-ink-soft">{{ h.text }}</span>
+                      @if (h.reason) {
+                        <span class="text-sm text-muted">«{{ h.reason }}»</span>
+                      }
+                      @if (h.materials) {
+                        <span class="text-sm text-muted">Materiales: {{ h.materials }}</span>
+                      }
+                    </div>
+                  </li>
+                } @empty {
+                  <li class="relative flex gap-3 pb-5">
+                    <span
+                      aria-hidden="true"
+                      class="absolute top-6 bottom-0 left-[11px] w-0.5 bg-line"
+                    ></span>
+                    <span
+                      aria-hidden="true"
+                      class="mt-0.5 size-6 flex-none rounded-full border-2 border-dashed border-line-strong bg-surface"
+                    ></span>
+                    <div class="flex flex-col gap-0.5">
+                      <span class="text-[15px] font-semibold"
+                        >Todavía no hay órdenes para este equipo</span
+                      >
+                      <span class="text-sm text-muted"
+                        >Cada visita va a aparecer acá, de la más nueva a la más vieja, con la fecha,
+                        el técnico y lo que se hizo.</span
+                      >
+                    </div>
+                  </li>
+                }
+                @if (historyMore()) {
+                  <li class="pb-5 pl-9">
+                    <a
+                      [routerLink]="base('ordenes')"
+                      class="focus-ring rounded text-sm font-semibold text-primary-ink"
+                      >Hay más órdenes de este equipo en Órdenes</a
+                    >
+                  </li>
+                }
+                <li class="flex gap-3">
+                  <span
+                    aria-hidden="true"
+                    class="mt-0.5 flex size-6 flex-none items-center justify-center rounded-full bg-surface-muted"
                   >
-                  <span class="text-sm text-muted"
-                    >Cada visita va a aparecer acá, de la más nueva a la más vieja, con la fecha, el
-                    técnico y lo que se hizo.</span
-                  >
-                </div>
-              </li>
-              <li class="flex gap-3">
-                <span
-                  aria-hidden="true"
-                  class="mt-0.5 flex size-6 flex-none items-center justify-center rounded-full bg-surface-muted"
-                >
-                  <span class="size-2 rounded-full bg-line-strong"></span>
-                </span>
-                <div class="flex flex-col gap-0.5">
-                  <span class="text-[15px] font-medium">Equipo cargado en Ciclo</span>
-                  <span class="text-sm text-muted">{{ e.created }}</span>
-                </div>
-              </li>
-            </ol>
+                    <span class="size-2 rounded-full bg-line-strong"></span>
+                  </span>
+                  <div class="flex flex-col gap-0.5">
+                    <span class="text-[15px] font-medium">Equipo cargado en Ciclo</span>
+                    <span class="text-sm text-muted">{{ e.created }}</span>
+                  </div>
+                </li>
+              </ol>
+            }
           </section>
         </div>
 
