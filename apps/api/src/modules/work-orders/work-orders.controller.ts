@@ -25,20 +25,24 @@ import {
   type TenantContext,
 } from '../tenancy/tenant-context.js';
 import {
+  ChecklistItemResponse,
   CreateWorkOrderDto,
   EquipmentHistoryPageResponse,
   EquipmentHistoryQueryDto,
   ScheduleWorkOrderDto,
   TransitionWorkOrderDto,
+  UpdateChecklistItemDto,
   UpdateWorkOrderDto,
   WorkOrderListQueryDto,
   WorkOrderPageResponse,
   WorkOrderResponse,
+  WorkReportDto,
+  WorkReportResponse,
 } from './dto/work-orders.dto.js';
 import { WorkOrdersQueryService } from './work-orders-query.service.js';
 import { WorkOrdersService } from './work-orders.service.js';
 
-/** Órdenes para la oficina. El técnico tiene sus propias rutas (incremento 3). */
+/** Órdenes para la oficina. Quien hace la visita usa `/my-visits`. */
 @ApiTags('work-orders')
 @CustomersApi()
 @Controller('work-orders')
@@ -154,6 +158,43 @@ export class WorkOrdersController {
     @Body() dto: TransitionWorkOrderDto,
   ): Promise<WorkOrderResponse> {
     return this.workOrders.transition(ctx, id, dto);
+  }
+
+  @Put(':id/checklist/:itemId')
+  @ApiOperation({
+    summary:
+      'Marca, desmarca o anota un paso del checklist (con la visita empezada)',
+  })
+  @ApiOkResponse({ type: ChecklistItemResponse })
+  @ApiNotFoundResponse({
+    description: 'WORK_ORDER_NOT_FOUND o CHECKLIST_ITEM_NOT_FOUND',
+  })
+  @ApiConflictResponse({ description: 'WORK_NOT_STARTED o WORK_ORDER_CLOSED' })
+  @ApiUnprocessableEntityResponse({ description: 'VALIDATION_ERROR' })
+  updateChecklistItem(
+    @CurrentTenant() ctx: TenantContext,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('itemId', ParseUUIDPipe) itemId: string,
+    @Body() dto: UpdateChecklistItemDto,
+  ): Promise<ChecklistItemResponse> {
+    return this.workOrders.updateChecklistItem(ctx, id, itemId, dto);
+  }
+
+  @Put(':id/report')
+  @ApiOperation({
+    summary:
+      'Guarda qué se hizo y los materiales (campo ausente = sin cambios, con la visita empezada)',
+  })
+  @ApiOkResponse({ type: WorkReportResponse })
+  @ApiNotFoundResponse({ description: 'WORK_ORDER_NOT_FOUND' })
+  @ApiConflictResponse({ description: 'WORK_NOT_STARTED o WORK_ORDER_CLOSED' })
+  @ApiUnprocessableEntityResponse({ description: 'VALIDATION_ERROR' })
+  saveReport(
+    @CurrentTenant() ctx: TenantContext,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: WorkReportDto,
+  ): Promise<WorkReportResponse> {
+    return this.workOrders.saveReport(ctx, id, dto);
   }
 }
 

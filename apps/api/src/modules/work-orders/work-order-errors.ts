@@ -36,6 +36,26 @@ export const workOrderStarted = () =>
       'La visita ya empezó: no se puede cambiar la sede ni el tipo de servicio',
   });
 
+/** Pasos, resultado y materiales se cargan una vez empezada la visita. */
+export const workNotStarted = () =>
+  new ConflictException({
+    code: 'WORK_NOT_STARTED',
+    message: 'Primero hay que empezar la visita',
+  });
+
+/** El equipo ya está identificado: lo cambia la oficina. */
+export const workOrderHasEquipment = () =>
+  new ConflictException({
+    code: 'WORK_ORDER_HAS_EQUIPMENT',
+    message: 'La orden ya tiene un equipo; para cambiarlo, avisá a la oficina',
+  });
+
+export const checklistItemNotFound = () =>
+  new NotFoundException({
+    code: 'CHECKLIST_ITEM_NOT_FOUND',
+    message: 'Ese paso no es de esta orden',
+  });
+
 const invalidTransition = () =>
   new ConflictException({
     code: 'INVALID_TRANSITION',
