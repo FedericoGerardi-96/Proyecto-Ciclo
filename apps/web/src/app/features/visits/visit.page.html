@@ -1,0 +1,218 @@
+<a
+  [routerLink]="links.list()"
+  class="focus-ring inline-flex min-h-11 items-center gap-1.5 self-start rounded text-[15px] font-semibold text-primary-ink no-underline"
+  ><ciclo-icon name="chevronLeft" [size]="18" />Mis visitas</a
+>
+
+@switch (state()) {
+  @case ('loading') {
+    <ciclo-loading text="Cargando la visita…" />
+  }
+  @case ('error') {
+    <ciclo-load-error
+      title="No pudimos cargar la visita"
+      text="Revisá que tengas datos o wifi y volvé a intentar."
+      (retry)="visit.reload()"
+    />
+  }
+  @case ('not-found') {
+    <div
+      class="flex flex-col items-center gap-3 rounded-xl border border-line bg-surface px-6 py-8 text-center"
+    >
+      <span
+        aria-hidden="true"
+        class="flex size-16 items-center justify-center rounded-full bg-surface-muted text-ink-soft"
+      >
+        <ciclo-icon name="users" [size]="28" [stroke]="1.75" />
+      </span>
+      <h1 class="m-0 text-xl font-bold">Esta visita ya no es tuya</h1>
+      <p class="m-0 max-w-[420px] text-[15px] leading-[22px] text-muted">
+        La oficina se la pasó a otra persona o la sacó de la agenda. Si te parece un error, consultá
+        con la oficina.
+      </p>
+      <a [routerLink]="links.list()" class="btn btn-primary focus-ring mt-1"
+        >Volver a Mis visitas</a
+      >
+    </div>
+  }
+  @case ('ready') {
+    @let v = visit.value()!;
+    @let d = view()!;
+    <div class="flex flex-col gap-1">
+      <div class="flex flex-wrap items-center gap-2">
+        <ciclo-order-tags
+          [status]="v.status"
+          [overdue]="v.overdue"
+          [priority]="v.priority"
+          [hideScheduled]="true"
+        />
+        <span class="font-mono text-sm text-muted">{{ d.number }}</span>
+      </div>
+      <h1 class="m-0 text-2xl leading-tight font-bold tracking-[-0.02em] lg:text-[28px]">
+        {{ d.when }}
+      </h1>
+      <span class="text-[17px] text-ink-soft">{{ v.site.customer.displayName }}</span>
+    </div>
+
+    @if (d.notice; as n) {
+      <div class="flex gap-3 rounded-xl border px-4 py-3" [class]="n.tone">
+        <ciclo-icon name="info" class="mt-0.5 flex-none" />
+        <div class="flex flex-col gap-0.5">
+          <span class="text-[15px] font-semibold">{{ n.title }}</span>
+          @if (n.text) {
+            <span class="text-[15px] leading-[22px] whitespace-pre-line text-ink">{{
+              n.text
+            }}</span>
+          }
+        </div>
+      </div>
+    }
+
+    <section
+      aria-label="Dirección y contacto"
+      class="flex flex-col gap-3.5 rounded-xl border border-line bg-surface p-4"
+    >
+      <div class="flex gap-3">
+        <ciclo-icon name="pin" class="mt-0.5 flex-none text-muted" />
+        <address class="flex flex-col not-italic">
+          <span class="text-[17px] leading-6 font-semibold">{{ d.address1 }}</span>
+          <span class="text-[15px] text-ink-soft">{{ d.address2 }}</span>
+        </address>
+      </div>
+      <div class="flex gap-3">
+        <ciclo-icon name="door" class="mt-0.5 flex-none text-muted" />
+        <div class="flex flex-col">
+          <span class="text-sm font-medium text-muted">Indicaciones de acceso</span>
+          @if (v.site.accessNotes) {
+            <span class="text-[15px] leading-[22px] whitespace-pre-line">{{
+              v.site.accessNotes
+            }}</span>
+          } @else {
+            <span class="text-[15px] text-muted">Sin indicaciones cargadas.</span>
+          }
+        </div>
+      </div>
+      <div class="flex gap-2">
+        <a
+          [href]="d.maps"
+          target="_blank"
+          rel="noopener"
+          class="btn btn-secondary focus-ring flex-1"
+          ><ciclo-icon name="navigate" [size]="18" />Cómo llegar</a
+        >
+        @if (d.phone) {
+          <a [href]="tel(d.phone)" class="btn btn-secondary focus-ring flex-1"
+            ><ciclo-icon name="phone" [size]="18" />Llamar</a
+          >
+        }
+      </div>
+      <span class="text-sm text-muted"
+        >{{ d.contact }}{{ d.phone ? ' · ' + d.phone : ' · Sin teléfono cargado' }}</span
+      >
+    </section>
+
+    <section
+      aria-labelledby="d-que"
+      class="flex flex-col gap-1.5 rounded-xl border border-line bg-surface p-4"
+    >
+      <h2 id="d-que" class="m-0 text-sm font-semibold text-muted">
+        Qué hay que hacer · {{ d.service }}
+      </h2>
+      <p class="m-0 text-[17px] leading-[26px] whitespace-pre-line">{{ v.description }}</p>
+    </section>
+
+    @if (v.status === 'COMPLETED') {
+      <section
+        aria-labelledby="d-res"
+        class="flex flex-col gap-1.5 rounded-xl border border-line bg-surface p-4"
+      >
+        <h2 id="d-res" class="m-0 text-sm font-semibold text-muted">Qué hiciste</h2>
+        <p class="m-0 text-[15px] leading-[22px] whitespace-pre-line">
+          {{ v.resultSummary || 'Sin detalle.' }}
+        </p>
+        @if (d.materials) {
+          <p class="m-0 text-sm text-muted">Materiales: {{ d.materials }}</p>
+        }
+      </section>
+    }
+
+    <section
+      aria-labelledby="d-eq"
+      class="flex flex-col gap-3.5 rounded-xl border border-line bg-surface p-4"
+    >
+      <div class="flex items-center gap-3">
+        <span
+          aria-hidden="true"
+          class="flex size-11 flex-none items-center justify-center rounded-[10px]"
+          [class]="
+            v.equipment
+              ? 'bg-primary-subtle text-primary-ink'
+              : 'border-[1.5px] border-dashed border-muted bg-surface text-ink-soft'
+          "
+          ><ciclo-icon [name]="v.equipment ? 'ac' : 'ask'"
+        /></span>
+        <div class="flex flex-col">
+          <h2 id="d-eq" class="m-0 text-[17px] leading-6 font-semibold">{{ d.equipment }}</h2>
+          @if (d.equipmentSub) {
+            <span class="text-sm text-muted">{{ d.equipmentSub }}</span>
+          }
+        </div>
+      </div>
+      @if (v.equipment) {
+        <dl class="m-0 grid grid-cols-2 gap-3">
+          @for (x of d.data; track x.k) {
+            <div class="flex flex-col">
+              <dt class="text-sm text-muted">{{ x.k }}</dt>
+              <dd class="m-0 text-[15px]" [class.text-muted]="!x.v">{{ x.v || 'Sin dato' }}</dd>
+            </div>
+          }
+        </dl>
+        <div class="flex flex-col gap-2 border-t border-surface-muted pt-3">
+          <h3 class="m-0 text-sm font-semibold">Últimas intervenciones</h3>
+          @for (h of d.history; track h.id) {
+            <div class="flex flex-col gap-1 rounded-lg bg-canvas px-3 py-2.5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="text-sm text-ink-soft">{{ h.line }}</span>
+                <ciclo-status-badge status="COMPLETED" />
+              </div>
+              @if (h.text) {
+                <span class="text-[15px] leading-[22px] whitespace-pre-line">{{ h.text }}</span>
+              }
+            </div>
+          } @empty {
+            <p class="m-0 text-[15px] text-muted">
+              Ninguna todavía: es la primera visita a este equipo.
+            </p>
+          }
+        </div>
+      }
+    </section>
+
+    @if (action(); as a) {
+      <div
+        class="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-surface px-4 pt-3 pb-4 lg:left-[248px] lg:px-12"
+      >
+        <div class="flex max-w-[760px] flex-col gap-2">
+          @if (actionError()) {
+            <p role="alert" class="m-0 flex items-start gap-2 text-sm font-medium text-danger">
+              <ciclo-icon name="alert" [size]="18" class="mt-px flex-none" />{{ actionError() }}
+            </p>
+          } @else {
+            <p id="ay-emp" class="m-0 text-sm text-muted">{{ a.help }}</p>
+          }
+          <button
+            type="button"
+            class="btn btn-primary focus-ring w-full"
+            aria-describedby="ay-emp"
+            [attr.aria-busy]="busy()"
+            (click)="go()"
+          >
+            <ciclo-icon [name]="busy() ? 'spinner' : 'play'" [size]="18" [class.spin]="busy()" />{{
+              busy() ? 'Guardando…' : a.label
+            }}
+          </button>
+        </div>
+      </div>
+    }
+  }
+}

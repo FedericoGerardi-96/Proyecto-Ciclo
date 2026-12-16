@@ -1,6 +1,6 @@
 # Hito 3 — Órdenes y técnicos: plan
 
-> Estado: **en curso** · Última revisión: 13/12/2026 · Anterior: [Hito 2](hito-2-clientes-sedes-equipos.md)
+> Estado: **en curso** · Última revisión: 16/12/2026 · Anterior: [Hito 2](hito-2-clientes-sedes-equipos.md)
 > Entregable del hito (especificación §16): flujo vertical completo, desde la orden hasta la intervención cerrada.
 > Historias: HU-03 «Trabajo móvil» y HU-05 «Aislamiento» (§17). Flujos: §5.3 y §5.4. Criterios: §15.3.
 
@@ -98,7 +98,16 @@ tenant_counters        (tenant_id, name, value)   -- número correlativo, increm
    - **Conflictos:** si otra persona cambió la orden, el diálogo dice quién y cuándo, muestra cómo quedó y permite «Guardar lo mío igual» (reintenta con la versión nueva) o dejarla como está. Sin conexión, lo escrito queda en el diálogo y se puede reintentar.
    - **Inicio** de propietario y coordinador: reemplaza los primeros pasos del Hito 2 por «Necesitan atención» (atrasadas, esperando al cliente, en pausa), las visitas de hoy y las órdenes sin agendar. Los primeros pasos quedan solo para una empresa sin órdenes.
    - **Ficha del equipo:** historial de servicio real (últimas 20 órdenes) y botón «Nueva orden»; la ficha de la sede también tiene «Nueva orden».
-5. **Pantallas del técnico** (requiere diseño, mobile-first): Hoy / Próximas / Historial, detalle de visita (llamar, cómo llegar, acceso, equipo e historial), ejecutar (checklist táctil, observaciones, materiales), pausar/finalizar con validación y confirmación real, error de red con reintento seguro (§15.3).
+5. ✅ **Pantallas del técnico** (16/12/2026), según el diseño `Visitas.dc.html`, pensadas para el celular. 23 tests unitarios nuevos y probado a mano en el navegador como Diego, en tamaño celular: finalizar una visita en curso, empezar otra y pausarla, con la API apagada para ver los errores de conexión.
+   - **Mis visitas** es el inicio del técnico (y su ítem del menú). Propietario y coordinador la tienen en `/visitas` («Mis visitas» en el menú, dentro de «Más» en celular), porque en empresas chicas también salen.
+   - **Hoy:** la visita en curso arriba («Seguir con la visita»), la próxima destacada con «Cómo llegar» y «Llamar», y después «Más tarde», «Frenadas hoy», «Pendientes de días anteriores» y «Terminadas hoy». **Próximas** agrupa por día; **Historial**, finalizadas y canceladas (de a 20, con «Ver más»). La pestaña queda en la URL (`?vista=`).
+   - **Ficha de la visita:** dirección con link a Google Maps (por dirección, sin coordenadas), indicaciones de acceso, contacto y teléfono, qué hay que hacer, el equipo con sus datos y sus últimas intervenciones, y avisos si está en pausa, esperando aprobación o cancelada. Abajo, «Empezar», «Retomar» o «Seguir con la visita». Una visita que ya no es tuya dice «Esta visita ya no es tuya», sin nombres (la API no los da).
+   - **Trabajo:** barra fija con cómo llegar y llamar. Cada paso, cada nota, el resultado (al salir del campo) y los materiales (al salir de una fila) se guardan solos. **Un paso se ve marcado recién cuando la API confirma;** si falla, queda como estaba con «Reintentar».
+   - **Pausar** (motivos «Falta un repuesto», «No había nadie», «No pude entrar» u «Otro», más detalle), **pedir aprobación** y **finalizar** se confirman en una hoja. Finalizar lista lo que falta (tocás y te lleva), pregunta el equipo si estaba por identificar («No está en la lista» lo deja para la oficina) y muestra un resumen. Antes de cambiar el estado se vuelve a guardar el resultado y los materiales.
+   - **Sin conexión:** lo escrito queda en la hoja («No se guardó. Tu texto sigue acá») y se puede reintentar; nada se marca como hecho sin respuesta de la API.
+   - **Si la oficina cambia la visita mientras se trabaja:** reasignada → «Esta visita ya no es tuya», con lo escrito que no llegó a guardarse y «Copiar mi texto»; cancelada → «La oficina canceló esta visita» con el motivo; pausada o cerrada por la oficina → vuelve a la ficha con un aviso. Si solo cambió la versión y sigue en curso, el cambio de estado se reintenta solo una vez.
+   - **Al finalizar:** «Visita finalizada», si quedó en el historial del equipo, y la próxima visita con «Cómo llegar».
+   - En celular, la ficha y el trabajo no llevan la barra inferior: usan ese lugar para su propia barra de acciones (`data.focus` en la ruta).
 6. **Cierre del hito:** pruebas E2E de interfaz del flujo vertical (propietario crea y asigna → técnico ejecuta en viewport de celular → historial del equipo), propuesta: Playwright, gratuito y local. Revisión de accesibilidad y documentación.
 
 ## 6. Criterios de aceptación del hito (§15.3, sin próximo mantenimiento, que es del Hito 4)

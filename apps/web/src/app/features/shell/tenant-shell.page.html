@@ -114,6 +114,7 @@
       </div>
 
       <!-- Navegación inferior (celular) -->
+      @if (!focus()) {
       <nav aria-label="Secciones" class="sticky bottom-0 flex-none border-t border-line bg-surface px-2 pt-1.5 pb-2.5 lg:hidden">
         <ul class="m-0 flex list-none justify-around p-0">
           @for (item of mobileNav(); track item.path) {
@@ -142,6 +143,7 @@
           </li>
         </ul>
       </nav>
+      }
     }
 
     @case ('loading') {

@@ -1,18 +1,6 @@
 @if (tenant(); as t) {
   @if (t.role === 'TECHNICIAN') {
-    <div class="flex flex-col gap-1">
-      <p class="m-0 text-sm font-medium text-muted">{{ today }}</p>
-      <h1 class="m-0 text-2xl leading-tight font-bold tracking-[-0.02em] lg:text-[28px]">Mis visitas de hoy</h1>
-    </div>
-    <div class="flex flex-col items-center gap-3 rounded-xl border border-line bg-surface px-6 py-10 text-center">
-      <span aria-hidden="true" class="flex size-16 items-center justify-center rounded-full bg-primary-subtle text-primary-ink">
-        <ciclo-icon name="calendar" [size]="28" [stroke]="1.75" />
-      </span>
-      <h2 class="m-0 text-lg leading-[26px] font-semibold">No tenés visitas asignadas para hoy</h2>
-      <p class="m-0 max-w-[320px] text-[15px] leading-[22px] text-muted">
-        Cuando te asignen una, la vas a ver acá. Si esperabas alguna, consultá con la coordinación.
-      </p>
-    </div>
+    <ciclo-my-visits-page />
   } @else {
     <ciclo-manager-home />
   }
