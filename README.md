@@ -48,7 +48,7 @@ Cada empresa tiene además clientes, sedes y equipos de climatización de ejempl
 
 `pnpm dev:web` reenvía `/api` a `http://localhost:3000` (`apps/web/proxy.conf.json`), así la cookie de sesión es del mismo origen: levantá también `pnpm dev:api`. Entrá con cualquier cuenta demo; con Lucía vas a ver el selector y cada empresa con su color.
 
-Rutas: `/login`, `/registro` (alta de empresa) y `/:slug` para trabajar dentro de una empresa (`/:slug/clientes`, `/:slug/equipos`, `/:slug/miembros`, `/:slug/configuracion`, `/:slug/cuenta`). Dentro de clientes: `nuevo`, `:id`, `:id/editar`, `:id/sedes/nueva`, `:id/sedes/:sedeId` y `:id/sedes/:sedeId/editar`; dentro de equipos: `nuevo` (con `?sede=` para llegar con la sede elegida), `:id` y `:id/editar`. El menú depende del rol: el técnico ve Inicio y Cuenta; el coordinador, además, Clientes, Equipos y Miembros; el propietario, además, Configuración de marca.
+Rutas: `/login`, `/registro` (alta de empresa) y `/:slug` para trabajar dentro de una empresa (`/:slug/clientes`, `/:slug/equipos`, `/:slug/miembros`, `/:slug/configuracion`, `/:slug/cuenta`). Dentro de clientes: `nuevo`, `:id`, `:id/editar`, `:id/sedes/nueva`, `:id/sedes/:sedeId` y `:id/sedes/:sedeId/editar`; dentro de equipos: `nuevo` (con `?sede=` para llegar con la sede elegida), `:id` y `:id/editar`; dentro de órdenes (`/:slug/ordenes`): `agenda`, `nueva`, `:id` y `:id/editar`; las visitas propias, en `/:slug/visitas` (`:id` y `:id/trabajo`). El menú depende del rol: el técnico ve Mis visitas (su inicio) y Cuenta; el coordinador, Inicio, Órdenes, Clientes, Equipos, Mis visitas y Miembros; el propietario, además, Configuración de marca.
 
 ## Comandos de calidad
 
@@ -59,9 +59,10 @@ Rutas: `/login`, `/registro` (alta de empresa) y `/:slug` para trabajar dentro d
 | `pnpm test` | Tests unitarios de todas las apps |
 | `pnpm test:e2e` | E2E del pipeline HTTP de la API (sin base de datos) |
 | `pnpm test:int` | Integración de la API contra PostgreSQL real (requiere `pnpm db:up`; usa la base `ciclo_test`, que crea y migra sola) |
+| `pnpm test:ui` | Pruebas de interfaz con Playwright: el flujo completo de una orden (oficina → técnico en el celular → historial del equipo) y una revisión automática de accesibilidad (WCAG 2.1 AA, axe). Requiere `pnpm db:up` y Chrome instalado; levanta su propia API (puerto 3100) y su propia web (puerto 4300) contra la base `ciclo_e2e_test`, que vuelve a sembrar con la demo en cada corrida, así no toca tu base de desarrollo |
 | `pnpm build` | Build de producción de todas las apps |
 
-GitHub Actions corre lo mismo en cada PR y en `main` (`.github/workflows/ci.yml`): un job con typecheck, lint, tests unitarios, e2e y build, y otro con los tests de integración contra un PostgreSQL de servicio.
+GitHub Actions corre lo mismo en cada PR y en `main` (`.github/workflows/ci.yml`): un job con typecheck, lint, tests unitarios, e2e y build, otro con los tests de integración contra un PostgreSQL de servicio y otro con las pruebas de interfaz (Playwright, con el Chrome del runner; si fallan, el reporte queda como artefacto del job).
 
 ## API: convenciones
 

@@ -63,3 +63,43 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm test:int
+
+  ui:
+    name: Pruebas de interfaz (Playwright)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      # La API de las pruebas usa su propia base (ciclo_e2e_test), que
+      # `pnpm --filter @ciclo/api db:e2e` crea, migra y siembra con la demo.
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: ciclo
+          POSTGRES_PASSWORD: ciclo_dev
+          POSTGRES_DB: ciclo
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ciclo -d ciclo"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # Usa el Chrome que ya trae el runner: no se descargan navegadores.
+      - run: pnpm test:ui
+      - name: Reporte de Playwright (si falla)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            apps/web/playwright-report/
+            apps/web/test-results/
+          retention-days: 7

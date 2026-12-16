@@ -582,7 +582,10 @@
           } @else if (!siteEquipment.hasValue()) {
             <span role="status" class="text-[15px] text-muted">Cargando los equipos…</span>
           } @else {
-            <fieldset class="m-0 flex flex-col gap-2 border-0 p-0" aria-describedby="e-eqfin">
+            <fieldset
+              class="m-0 flex flex-col gap-2 border-0 p-0"
+              [attr.aria-describedby]="sheetError() ? 'e-eqfin' : null"
+            >
               <legend class="mb-2 p-0 text-sm font-medium">Equipos de la sede</legend>
               @for (q of siteEquipment.value(); track q.id) {
                 <label
@@ -748,8 +751,8 @@
                 ? 'Por ejemplo: el capacitor de marcha.'
                 : 'Por ejemplo: cambiar la bomba de desagüe.'
             "
-            aria-describedby="e-htxt"
-            [attr.aria-invalid]="!!sheetError()"
+            [attr.aria-describedby]="sheetError() ? 'e-htxt' : null"
+            [attr.aria-invalid]="sheetError() ? true : null"
             [value]="sheetText()"
             (input)="onSheetText($any($event.target).value)"
           ></textarea>

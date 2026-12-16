@@ -1,6 +1,6 @@
 # Hito 3 — Órdenes y técnicos: plan
 
-> Estado: **en curso** · Última revisión: 16/12/2026 · Anterior: [Hito 2](hito-2-clientes-sedes-equipos.md)
+> Estado: **cerrado** (16/12/2026) · Última revisión: 16/12/2026 · Anterior: [Hito 2](hito-2-clientes-sedes-equipos.md)
 > Entregable del hito (especificación §16): flujo vertical completo, desde la orden hasta la intervención cerrada.
 > Historias: HU-03 «Trabajo móvil» y HU-05 «Aislamiento» (§17). Flujos: §5.3 y §5.4. Criterios: §15.3.
 
@@ -108,7 +108,13 @@ tenant_counters        (tenant_id, name, value)   -- número correlativo, increm
    - **Si la oficina cambia la visita mientras se trabaja:** reasignada → «Esta visita ya no es tuya», con lo escrito que no llegó a guardarse y «Copiar mi texto»; cancelada → «La oficina canceló esta visita» con el motivo; pausada o cerrada por la oficina → vuelve a la ficha con un aviso. Si solo cambió la versión y sigue en curso, el cambio de estado se reintenta solo una vez.
    - **Al finalizar:** «Visita finalizada», si quedó en el historial del equipo, y la próxima visita con «Cómo llegar».
    - En celular, la ficha y el trabajo no llevan la barra inferior: usan ese lugar para su propia barra de acciones (`data.focus` en la ruta).
-6. **Cierre del hito:** pruebas E2E de interfaz del flujo vertical (propietario crea y asigna → técnico ejecuta en viewport de celular → historial del equipo), propuesta: Playwright, gratuito y local. Revisión de accesibilidad y documentación.
+6. ✅ **Cierre del hito** (16/12/2026): pruebas de interfaz con Playwright (`pnpm test:ui`, gratuito y local) y revisión de accesibilidad.
+   - **Flujo vertical:** la propietaria crea una orden para el split de Juan Pérez y se la agenda a Diego para hoy; Diego la ve en «Hoy» desde el celular, la empieza, marca los pasos, escribe el resultado y la finaliza; la oficina la ve finalizada y la intervención aparece en el historial del equipo. En el medio se corta la conexión al marcar un paso: no se marca, aparece «No se guardó» y «Reintentar» lo guarda.
+   - **Aislamiento por la interfaz:** alguien de Frío Norte que abre la dirección de una visita de ClimaSur ve «No encontramos esa empresa». Lo demás (otro técnico, IDs cambiados, concurrencia) ya está probado por API en los tests de integración.
+   - **Entorno propio:** API en el puerto 3100 y web en el 4300, contra la base `ciclo_e2e_test`, que `pnpm --filter @ciclo/api db:e2e` crea, migra y siembra con la demo en cada corrida. No toca la base de desarrollo ni choca con `dev:api`/`dev:web`. Usa el Chrome instalado (no descarga navegadores). En CI es un job aparte con PostgreSQL de servicio; si falla, sube el reporte.
+   - **Accesibilidad:** axe-core (WCAG 2.1 A y AA, más el tamaño de los objetivos táctiles de WCAG 2.2) sobre inicio, órdenes, agenda, alta de orden (también con errores), ficha de la orden, las tres pestañas de Mis visitas, la ficha de la visita, el trabajo y las hojas de «lo que falta» y de pausa. Sin fallas. Además, a mano y en la prueba: un paso se marca con la barra espaciadora, las hojas atrapan el foco, se cierran con Escape y devuelven el foco al botón que las abrió.
+   - **Corregido:** el texto de las hojas de pausa y aprobación y la lista de equipos al finalizar anunciaban un mensaje de error que no existía (`aria-describedby` fijo); ahora solo cuando hay error. El botón «Empezar visita» ahora también queda descripto por el error cuando falla.
+   - **Queda para una revisión con personas:** lector de pantalla real (NVDA/TalkBack) y zoom al 200 %. axe no pudo decidir el contraste de los botones de la barra fija y del contenido debajo de las hojas (por la superposición); los colores son los mismos tokens verificados en el resto.
 
 ## 6. Criterios de aceptación del hito (§15.3, sin próximo mantenimiento, que es del Hito 4)
 

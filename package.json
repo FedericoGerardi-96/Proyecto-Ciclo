@@ -18,6 +18,7 @@
     "build": "pnpm -r --if-present build",
     "typecheck": "pnpm -r --if-present typecheck",
     "test:e2e": "pnpm --filter @ciclo/api test:e2e",
-    "test:int": "pnpm --filter @ciclo/api test:int"
+    "test:int": "pnpm --filter @ciclo/api test:int",
+    "test:ui": "pnpm --filter @ciclo/web test:ui"
   }
 }
