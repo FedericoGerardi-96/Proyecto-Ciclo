@@ -6,7 +6,7 @@ import { provideRouter, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import type { Me, Role } from '../../core/api/api';
 import { SessionService } from '../../core/auth/session.service';
-import { MANAGERS, ROUTE_ROLES } from './navigation';
+import { MANAGERS, ROUTE_FOCUS, ROUTE_ROLES } from './navigation';
 import { TenantShellPage } from './tenant-shell.page';
 
 @Component({ template: '<p>Contenido de la sección</p>' })
@@ -63,6 +63,7 @@ describe('TenantShellPage', () => {
                 { path: '', component: Section },
                 { path: 'miembros', component: Section, data: { [ROUTE_ROLES]: MANAGERS } },
                 { path: 'configuracion', component: Section, data: { [ROUTE_ROLES]: ['OWNER'] } },
+                { path: 'visitas/:id', component: Section, data: { [ROUTE_FOCUS]: true } },
               ],
             },
           ],
@@ -82,17 +83,23 @@ describe('TenantShellPage', () => {
     const el = await enterAs('COORDINATOR', '/climasur');
     const [desktop, mobile] = [...el.querySelectorAll('nav[aria-label="Secciones"]')];
     const labels = (nav: Element | undefined) => [...nav!.querySelectorAll('a')].map((a) => a.textContent!.trim());
-    expect(labels(desktop)).toEqual(['Inicio', 'Órdenes', 'Clientes', 'Equipos', 'Miembros']);
-    // En celular, Miembros va dentro de «Más».
+    expect(labels(desktop)).toEqual(['Inicio', 'Órdenes', 'Clientes', 'Equipos', 'Mis visitas', 'Miembros']);
+    // En celular, Mis visitas y Miembros van dentro de «Más».
     expect(labels(mobile)).toEqual(['Inicio', 'Órdenes', 'Clientes', 'Equipos', 'Más']);
   });
 
-  it('no muestra Clientes ni Equipos a un técnico', async () => {
+  it('al técnico le muestra Mis visitas como inicio, sin Clientes ni Equipos', async () => {
     const el = await enterAs('TECHNICIAN', '/climasur');
-    const [desktop] = [...el.querySelectorAll('nav[aria-label="Secciones"]')];
-    const labels = [...desktop!.querySelectorAll('a')].map((a) => a.textContent!.trim());
-    expect(labels).not.toContain('Clientes');
-    expect(labels).not.toContain('Equipos');
+    const [desktop, mobile] = [...el.querySelectorAll('nav[aria-label="Secciones"]')];
+    const labels = (nav: Element | undefined) => [...nav!.querySelectorAll('a')].map((a) => a.textContent!.trim());
+    expect(labels(desktop)).toEqual(['Mis visitas']);
+    expect(labels(mobile)).toEqual(['Mis visitas', 'Cuenta']);
+  });
+
+  it('en una pantalla de trabajo no muestra la barra inferior del celular', async () => {
+    const el = await enterAs('TECHNICIAN', '/climasur/visitas/v1');
+    expect(el.textContent).toContain('Contenido de la sección');
+    expect(el.querySelectorAll('nav[aria-label="Secciones"]')).toHaveLength(1);
   });
 
   it('muestra la sección si el rol puede verla', async () => {

@@ -1,0 +1,266 @@
+<div class="flex flex-col gap-1">
+  <p class="m-0 text-sm font-medium text-muted">{{ todayText() }}</p>
+  <h1 class="m-0 text-2xl leading-tight font-bold tracking-[-0.02em] lg:text-[28px]">
+    Mis visitas
+  </h1>
+</div>
+
+<div
+  role="tablist"
+  aria-label="Mis visitas"
+  class="-mx-4 flex border-b border-line px-4 sm:mx-0 sm:px-0"
+  (keydown)="onTabKey($event)"
+>
+  @for (t of tabs(); track t.id) {
+    <button
+      type="button"
+      role="tab"
+      [id]="'tab-' + t.id"
+      aria-controls="panel-visitas"
+      [attr.aria-selected]="tab() === t.id"
+      [attr.tabindex]="tab() === t.id ? 0 : -1"
+      class="focus-ring -mb-px flex min-h-12 flex-1 cursor-pointer items-center justify-center border-0 border-b-[3px] bg-transparent px-4 font-[inherit] text-[15px] sm:flex-none"
+      [class]="
+        tab() === t.id
+          ? 'border-primary font-semibold text-primary-ink'
+          : 'border-transparent font-medium text-ink-soft'
+      "
+      (click)="selectTab(t.id)"
+    >
+      {{ t.label }}
+    </button>
+  }
+</div>
+
+<div
+  id="panel-visitas"
+  role="tabpanel"
+  [attr.aria-labelledby]="'tab-' + tab()"
+  class="flex flex-col gap-6"
+>
+  @switch (state()) {
+    @case ('loading') {
+      <div aria-busy="true" class="flex flex-col gap-3">
+        <span role="status" class="sr-only">Cargando tus visitas…</span>
+        @for (row of [1, 2, 3]; track row) {
+          <div aria-hidden="true" class="h-28 animate-pulse rounded-xl bg-surface-muted"></div>
+        }
+      </div>
+    }
+    @case ('error') {
+      <ciclo-load-error
+        title="No pudimos cargar tus visitas"
+        text="Revisá que tengas datos o wifi y volvé a intentar. Lo que ya habías guardado sigue guardado."
+        (retry)="reload()"
+      />
+    }
+    @case ('ready') {
+      @switch (tab()) {
+        @case ('hoy') {
+          @if (todayView(); as t) {
+            @if (t.inProgress.length) {
+              <section aria-labelledby="g-curso" class="flex flex-col gap-2.5">
+                <h2 id="g-curso" class="m-0 text-sm font-semibold text-ink-soft">Ahora</h2>
+                @for (v of t.inProgress; track v.id) {
+                  <article
+                    class="flex flex-col gap-3 rounded-xl border-2 border-info bg-surface p-4"
+                  >
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                      <span class="text-[15px] font-semibold">{{ when(v) }}</span>
+                      <ciclo-order-tags [status]="v.status" [priority]="v.priority" />
+                    </div>
+                    <div class="flex flex-col gap-0.5">
+                      <h3 class="m-0 text-lg leading-[26px] font-semibold">
+                        {{ v.site.customer.displayName }}
+                      </h3>
+                      <span class="text-sm text-muted">{{ service(v) }} · {{ equipment(v) }}</span>
+                    </div>
+                    <div class="flex items-center gap-3">
+                      <div
+                        role="img"
+                        [attr.aria-label]="
+                          'Pasos: ' + v.checklistProgress.done + ' de ' + v.checklistProgress.total
+                        "
+                        class="h-2 flex-1 overflow-hidden rounded-full bg-surface-muted"
+                      >
+                        <div
+                          class="h-full rounded-full bg-info"
+                          [style.width.%]="
+                            v.checklistProgress.total
+                              ? (v.checklistProgress.done / v.checklistProgress.total) * 100
+                              : 0
+                          "
+                        ></div>
+                      </div>
+                      <span class="text-sm text-muted"
+                        >{{ v.checklistProgress.done }} de
+                        {{ v.checklistProgress.total }} pasos</span
+                      >
+                    </div>
+                    <a
+                      [routerLink]="links.visit(v.id, 'trabajo')"
+                      class="btn btn-primary focus-ring"
+                      >Seguir con la visita</a
+                    >
+                  </article>
+                }
+              </section>
+            }
+
+            @if (t.next; as v) {
+              <section aria-labelledby="g-prox" class="flex flex-col gap-2.5">
+                <h2 id="g-prox" class="m-0 text-sm font-semibold text-ink-soft">
+                  {{ t.nextTitle }}
+                </h2>
+                <article class="overflow-hidden rounded-xl border border-line bg-surface">
+                  <a
+                    [routerLink]="links.visit(v.id)"
+                    class="focus-ring flex flex-col gap-2 p-4 text-ink no-underline"
+                  >
+                    <span class="flex flex-wrap items-center justify-between gap-2">
+                      <span class="text-[22px] leading-7 font-bold">{{ window(v) }}</span>
+                      <ciclo-order-tags
+                        [status]="v.status"
+                        [priority]="v.priority"
+                        [hideScheduled]="true"
+                      />
+                    </span>
+                    <span class="flex flex-col gap-0.5">
+                      <span class="text-lg leading-[26px] font-semibold">{{
+                        v.site.customer.displayName
+                      }}</span>
+                      <span class="text-[15px] leading-[22px] text-ink-soft">{{ address(v) }}</span>
+                      <span class="text-sm text-muted">{{ service(v) }} · {{ equipment(v) }}</span>
+                    </span>
+                  </a>
+                  <div class="flex gap-2 border-t border-surface-muted p-3">
+                    <a
+                      [href]="maps(v)"
+                      target="_blank"
+                      rel="noopener"
+                      class="btn btn-secondary focus-ring flex-1"
+                      ><ciclo-icon name="navigate" [size]="18" />Cómo llegar</a
+                    >
+                    @if (v.site.customer.contactPhone; as phone) {
+                      <a
+                        [href]="tel(phone)"
+                        class="btn btn-secondary focus-ring flex-1"
+                        [attr.aria-label]="'Llamar a ' + contact(v)"
+                        ><ciclo-icon name="phone" [size]="18" />Llamar</a
+                      >
+                    }
+                  </div>
+                </article>
+              </section>
+            }
+
+            @if (t.empty; as e) {
+              <div
+                class="flex flex-col items-center gap-3 rounded-xl border border-line bg-surface px-6 py-10 text-center"
+              >
+                <span
+                  aria-hidden="true"
+                  class="flex size-16 items-center justify-center rounded-full"
+                  [class]="
+                    e.icon === 'check'
+                      ? 'bg-success-bg text-success'
+                      : 'bg-primary-subtle text-primary-ink'
+                  "
+                >
+                  <ciclo-icon [name]="e.icon" [size]="28" [stroke]="1.75" />
+                </span>
+                <h2 class="m-0 text-lg leading-[26px] font-semibold">{{ e.title }}</h2>
+                <p class="m-0 max-w-[320px] text-[15px] leading-[22px] text-muted">{{ e.text }}</p>
+              </div>
+            }
+
+            @if (t.following; as v) {
+              <section aria-labelledby="g-sig" class="flex flex-col gap-2.5">
+                <h2 id="g-sig" class="m-0 text-sm font-semibold text-ink-soft">
+                  Tu próxima visita
+                </h2>
+                <ciclo-visit-card [visit]="v" [today]="today()" [link]="links.visit(v.id)" />
+              </section>
+            }
+
+            @for (s of t.sections; track s.title) {
+              <section class="flex flex-col gap-2.5" [attr.aria-label]="s.title">
+                <div class="flex flex-col gap-0.5">
+                  <h2 class="m-0 text-sm font-semibold text-ink-soft">{{ s.title }}</h2>
+                  @if (s.note) {
+                    <p class="m-0 text-sm text-muted">{{ s.note }}</p>
+                  }
+                </div>
+                @for (v of s.items; track v.id) {
+                  <ciclo-visit-card [visit]="v" [today]="today()" [link]="links.visit(v.id)" />
+                }
+              </section>
+            }
+          }
+        }
+
+        @case ('proximas') {
+          @for (d of upcomingDays(); track d.title) {
+            <section class="flex flex-col gap-2.5" [attr.aria-label]="d.title">
+              <h2 class="m-0 text-sm font-semibold text-ink-soft">{{ d.title }}</h2>
+              @for (v of d.items; track v.id) {
+                <ciclo-visit-card [visit]="v" [today]="today()" [link]="links.visit(v.id)" />
+              }
+            </section>
+          } @empty {
+            <div
+              class="flex flex-col items-center gap-3 rounded-xl border border-line bg-surface px-6 py-10 text-center"
+            >
+              <span
+                aria-hidden="true"
+                class="flex size-16 items-center justify-center rounded-full bg-primary-subtle text-primary-ink"
+              >
+                <ciclo-icon name="calendar" [size]="28" [stroke]="1.75" />
+              </span>
+              <h2 class="m-0 text-lg leading-[26px] font-semibold">No tenés próximas visitas</h2>
+              <p class="m-0 max-w-[320px] text-[15px] leading-[22px] text-muted">
+                Cuando la oficina te asigne una, la vas a ver acá.
+              </p>
+            </div>
+          }
+        }
+
+        @case ('historial') {
+          @if (historyPage()!.items.length) {
+            <section aria-label="Finalizadas y canceladas" class="flex flex-col gap-2.5">
+              <h2 class="m-0 text-sm font-semibold text-ink-soft">Finalizadas y canceladas</h2>
+              @for (v of historyPage()!.items; track v.id) {
+                <ciclo-visit-card [visit]="v" [today]="today()" [link]="links.visit(v.id)" />
+              }
+            </section>
+            @if (moreHistory()) {
+              <button
+                type="button"
+                class="btn btn-secondary focus-ring self-center"
+                [attr.aria-busy]="history.isLoading()"
+                (click)="showMore()"
+              >
+                Ver más
+              </button>
+            }
+          } @else {
+            <div
+              class="flex flex-col items-center gap-3 rounded-xl border border-line bg-surface px-6 py-10 text-center"
+            >
+              <span
+                aria-hidden="true"
+                class="flex size-16 items-center justify-center rounded-full bg-primary-subtle text-primary-ink"
+              >
+                <ciclo-icon name="calendar" [size]="28" [stroke]="1.75" />
+              </span>
+              <h2 class="m-0 text-lg leading-[26px] font-semibold">Todavía no cerraste visitas</h2>
+              <p class="m-0 max-w-[320px] text-[15px] leading-[22px] text-muted">
+                Las que finalices o te cancelen van a quedar acá.
+              </p>
+            </div>
+          }
+        }
+      }
+    }
+  }
+</div>

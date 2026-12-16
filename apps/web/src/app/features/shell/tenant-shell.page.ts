@@ -23,7 +23,7 @@ import { initials } from '../../core/theme/theme.service';
 import { CicloLogo } from '../../shared/ui/ciclo-logo';
 import { Icon } from '../../shared/ui/icon';
 import { FlashService } from './flash.service';
-import { MANAGERS, navFor, ROUTE_ROLES } from './navigation';
+import { MANAGERS, navFor, ROUTE_FOCUS, ROUTE_ROLES } from './navigation';
 
 type ShellState = 'loading' | 'ready' | 'not-found' | 'suspended' | 'error';
 
@@ -82,7 +82,7 @@ export class TenantShellPage {
     this.router.events.pipe(
       filter((event) => event instanceof NavigationEnd),
       startWith(null),
-      map(() => ({ url: this.router.url, roles: this.sectionRoles() })),
+      map(() => ({ url: this.router.url, roles: this.sectionRoles(), focus: this.isFocus() })),
     ),
     { requireSync: true },
   );
@@ -92,6 +92,9 @@ export class TenantShellPage {
     const role = this.tenant()?.role;
     return !roles || (role !== undefined && roles.includes(role));
   });
+
+  /** Pantalla de trabajo: sin barra inferior en celular. */
+  protected readonly focus = computed(() => this.navigation().focus);
 
   /** «Más»/«Cuenta» en celular: activo también en las secciones que agrupa. */
   protected readonly moreActive = computed(() => {
@@ -117,6 +120,15 @@ export class TenantShellPage {
       route = route.firstChild;
     }
     return roles;
+  }
+
+  private isFocus(): boolean {
+    let route: ActivatedRouteSnapshot | null = this.router.routerState.snapshot.root;
+    while (route) {
+      if (route.data[ROUTE_FOCUS]) return true;
+      route = route.firstChild;
+    }
+    return false;
   }
 
   private async enter(slug: string): Promise<void> {

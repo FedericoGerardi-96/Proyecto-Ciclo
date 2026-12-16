@@ -40,7 +40,7 @@ export class StatusBadge {
       >
         <ciclo-icon name="clock" [size]="13" [stroke]="2.25" />Atrasada
       </span>
-    } @else {
+    } @else if (!(hideScheduled() && status() === 'SCHEDULED')) {
       <ciclo-status-badge [status]="status()" />
     }
     @if (priority() === 'URGENT') {
@@ -62,6 +62,8 @@ export class OrderTags {
   readonly status = input.required<WorkOrderStatus>();
   readonly overdue = input(false);
   readonly priority = input<Priority>('NORMAL');
+  /** «Agendada» no se muestra (en «Mis visitas» casi todas lo están). */
+  readonly hideScheduled = input(false);
 }
 
 /** Encabezado de Órdenes con «Lista / Agenda» y «Nueva orden». */

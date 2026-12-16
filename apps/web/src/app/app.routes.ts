@@ -1,6 +1,6 @@
 import type { Routes } from '@angular/router';
 import { authGuard, guestGuard } from './core/auth/auth.guards';
-import { MANAGERS, ROUTE_ROLES } from './features/shell/navigation';
+import { MANAGERS, ROUTE_FOCUS, ROUTE_ROLES } from './features/shell/navigation';
 
 /**
  * `login` y `registro` son slugs reservados en la API, así que nunca chocan
@@ -67,6 +67,29 @@ export const routes: Routes = [
             path: ':orderId/editar',
             title: 'Editar orden · Ciclo',
             loadComponent: () => import('./features/work-orders/work-order-form.page').then((m) => m.WorkOrderFormPage),
+          },
+        ],
+      },
+      {
+        // Visitas asignadas a quien está logueado (Hito 3), cualquier rol. Para el técnico, la lista es su inicio.
+        path: 'visitas',
+        children: [
+          {
+            path: '',
+            title: 'Mis visitas · Ciclo',
+            loadComponent: () => import('./features/visits/my-visits.page').then((m) => m.MyVisitsPage),
+          },
+          {
+            path: ':visitId',
+            title: 'Visita · Ciclo',
+            data: { [ROUTE_FOCUS]: true },
+            loadComponent: () => import('./features/visits/visit.page').then((m) => m.VisitPage),
+          },
+          {
+            path: ':visitId/trabajo',
+            title: 'Trabajo · Ciclo',
+            data: { [ROUTE_FOCUS]: true },
+            loadComponent: () => import('./features/visits/visit-work.page').then((m) => m.VisitWorkPage),
           },
         ],
       },
