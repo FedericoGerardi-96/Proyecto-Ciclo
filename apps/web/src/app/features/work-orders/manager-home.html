@@ -1,0 +1,235 @@
+<div class="flex flex-wrap items-end justify-between gap-4">
+  <div class="flex flex-col gap-1">
+    <p class="m-0 text-sm font-medium text-muted">{{ todayText() }}</p>
+    <h1 class="m-0 text-2xl leading-tight font-bold tracking-[-0.02em] lg:text-[28px]">
+      Hola, {{ firstName() }}
+    </h1>
+  </div>
+  @if (state() === 'ready') {
+    <a [routerLink]="link('ordenes', 'nueva')" class="btn btn-primary focus-ring w-full sm:w-auto"
+      ><ciclo-icon name="plus" [size]="18" />Nueva orden</a
+    >
+  }
+</div>
+
+@switch (state()) {
+  @case ('loading') {
+    <div aria-busy="true" class="flex flex-col gap-3">
+      <span role="status" class="sr-only">Cargando el inicio…</span>
+      @for (row of [1, 2, 3]; track row) {
+        <div aria-hidden="true" class="h-24 animate-pulse rounded-xl bg-surface-muted"></div>
+      }
+    </div>
+  }
+  @case ('error') {
+    <ciclo-load-error
+      title="No pudimos cargar las órdenes"
+      text="Revisá tu conexión a internet y volvé a intentar. No se perdió nada de lo guardado."
+      (retry)="reload()"
+    />
+  }
+  @case ('empty') {
+    <section
+      aria-labelledby="i-pasos"
+      class="flex flex-col gap-1 rounded-xl border border-line bg-surface p-4 lg:p-6"
+    >
+      <h2 id="i-pasos" class="m-0 mb-2 text-lg leading-[26px] font-semibold">Próximos pasos</h2>
+      <ol class="m-0 flex list-none flex-col p-0">
+        <li class="flex gap-4 border-t border-surface-muted py-4">
+          @if (hasCustomers()) {
+            <span
+              aria-hidden="true"
+              class="flex size-8 flex-none items-center justify-center rounded-full bg-success-bg text-success"
+              ><ciclo-icon name="tick" [size]="16" [stroke]="3"
+            /></span>
+          } @else {
+            <span
+              aria-hidden="true"
+              class="flex size-8 flex-none items-center justify-center rounded-full bg-primary-subtle text-sm font-bold text-primary-ink"
+              >1</span
+            >
+          }
+          <div class="flex flex-col items-start gap-1">
+            <h3 class="m-0 text-base leading-6 font-semibold">Cargá un cliente</h3>
+            @if (hasCustomers()) {
+              <p class="m-0 text-[15px] text-muted">Hecho.</p>
+            } @else {
+              <p class="m-0 text-[15px] leading-[22px] text-muted">
+                Con su dirección y sus equipos, así la orden sabe adónde ir.
+              </p>
+              <a
+                [routerLink]="link('clientes', 'nuevo')"
+                class="focus-ring inline-flex min-h-11 items-center gap-1.5 rounded text-[15px] font-semibold text-primary-ink no-underline"
+                >Nuevo cliente<ciclo-icon name="arrowRight" [size]="18"
+              /></a>
+            }
+          </div>
+        </li>
+        <li class="flex gap-4 border-t border-surface-muted py-4">
+          <span
+            aria-hidden="true"
+            class="flex size-8 flex-none items-center justify-center rounded-full bg-primary-subtle text-sm font-bold text-primary-ink"
+            >2</span
+          >
+          <div class="flex flex-col items-start gap-1">
+            <h3 class="m-0 text-base leading-6 font-semibold">Creá tu primera orden</h3>
+            <p class="m-0 text-[15px] leading-[22px] text-muted">
+              Anotá qué hay que hacer, elegí el día y el técnico.
+            </p>
+            <a [routerLink]="link('ordenes', 'nueva')" class="btn btn-primary focus-ring mt-1"
+              ><ciclo-icon name="plus" [size]="18" />Nueva orden</a
+            >
+          </div>
+        </li>
+        <li class="flex gap-4 border-t border-surface-muted py-4">
+          <span
+            aria-hidden="true"
+            class="flex size-8 flex-none items-center justify-center rounded-full bg-primary-subtle text-sm font-bold text-primary-ink"
+            >3</span
+          >
+          <div class="flex flex-col gap-1">
+            <h3 class="m-0 text-base leading-6 font-semibold">El técnico hace la visita</h3>
+            <p class="m-0 text-[15px] leading-[22px] text-muted">
+              La ve en su celular y, al terminar, queda en el historial del equipo.
+            </p>
+          </div>
+        </li>
+      </ol>
+    </section>
+  }
+  @case ('ready') {
+    <section aria-labelledby="i-at" class="flex flex-col gap-3">
+      <h2 id="i-at" class="m-0 text-lg leading-[26px] font-semibold">Necesitan atención</h2>
+      @if (!attention().length) {
+        <div
+          class="flex items-center gap-3 rounded-xl border border-success-line bg-success-bg px-4 py-3"
+        >
+          <ciclo-icon name="check" class="flex-none text-success" />
+          <span class="text-[15px]">Nada pendiente de resolver.</span>
+        </div>
+      } @else {
+        <ul class="m-0 flex list-none flex-col gap-3 p-0">
+          @for (x of attention(); track x.id) {
+            <li
+              class="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4 sm:flex-row sm:items-center"
+            >
+              <div class="flex min-w-0 flex-1 flex-col gap-1.5">
+                <ciclo-order-tags
+                  [status]="x.status"
+                  [overdue]="x.overdue"
+                  [priority]="x.priority"
+                />
+                <a
+                  [routerLink]="link('ordenes', x.id)"
+                  class="focus-ring w-fit rounded text-base font-semibold text-ink"
+                  >{{ x.customer }} · {{ x.equipment }}</a
+                >
+                @if (x.why) {
+                  <span class="text-[15px] leading-[22px] text-ink-soft">{{ x.why }}</span>
+                }
+                <span class="text-sm text-muted">{{ x.meta }}</span>
+              </div>
+              <a
+                [routerLink]="link('ordenes', x.id)"
+                [queryParams]="{ accion: x.action.accion }"
+                class="btn btn-secondary focus-ring sm:w-[180px] sm:flex-none"
+                >{{ x.action.label }}</a
+              >
+            </li>
+          }
+        </ul>
+        @if (attentionMore()) {
+          <a
+            [routerLink]="link('ordenes')"
+            class="focus-ring inline-flex min-h-11 w-fit items-center gap-1.5 rounded text-[15px] font-semibold text-primary-ink no-underline"
+            >Ver todas las órdenes<ciclo-icon name="arrowRight" [size]="18"
+          /></a>
+        }
+      }
+    </section>
+
+    <div class="grid gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:gap-6">
+      <section
+        aria-labelledby="i-hoy"
+        class="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4 lg:p-5"
+      >
+        <div class="flex items-center justify-between gap-2">
+          <h2 id="i-hoy" class="m-0 text-lg leading-[26px] font-semibold">Hoy</h2>
+          <a
+            [routerLink]="link('ordenes', 'agenda')"
+            class="focus-ring inline-flex min-h-11 items-center gap-1.5 rounded text-[15px] font-semibold text-primary-ink no-underline"
+            >Ver agenda</a
+          >
+        </div>
+        @if (!todayList().length) {
+          <p class="m-0 text-[15px] text-muted">No hay visitas agendadas para hoy.</p>
+        } @else {
+          <ul class="m-0 flex list-none flex-col p-0">
+            @for (x of todayList(); track x.id) {
+              <li class="border-t border-surface-muted first:border-t-0">
+                <a
+                  [routerLink]="link('ordenes', x.id)"
+                  class="focus-ring flex flex-wrap items-start gap-x-4 gap-y-1 rounded py-3 text-ink no-underline"
+                >
+                  <span class="w-20 flex-none text-[15px] font-semibold tabular-nums">{{
+                    x.time
+                  }}</span>
+                  <span class="flex min-w-0 flex-1 flex-col">
+                    <span class="font-semibold">{{ x.customer }}</span>
+                    <span class="text-sm text-ink-soft">{{ x.work }}</span>
+                    <span class="text-sm text-muted">{{ x.assignee }}</span>
+                  </span>
+                  <ciclo-order-tags
+                    [status]="x.status"
+                    [overdue]="x.overdue"
+                    [priority]="x.priority"
+                  />
+                </a>
+              </li>
+            }
+          </ul>
+        }
+      </section>
+
+      <section
+        aria-labelledby="i-sin"
+        class="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4 lg:p-5"
+      >
+        <div class="flex items-center justify-between gap-2">
+          <h2 id="i-sin" class="m-0 text-lg leading-[26px] font-semibold">
+            Sin agendar ({{ draftCount() }})
+          </h2>
+          @if (draftCount() > 0) {
+            <a
+              [routerLink]="link('ordenes')"
+              [queryParams]="{ estado: 'DRAFT' }"
+              class="focus-ring inline-flex min-h-11 items-center rounded text-[15px] font-semibold text-primary-ink no-underline"
+              >Ver todas</a
+            >
+          }
+        </div>
+        @if (!draftList().length) {
+          <p class="m-0 text-[15px] text-muted">Todas las órdenes tienen fecha y técnico.</p>
+        }
+        @for (x of draftList(); track x.id) {
+          <div class="flex flex-wrap items-center gap-3 border-t border-surface-muted pt-3">
+            <div class="flex min-w-0 flex-1 flex-col">
+              <a
+                [routerLink]="link('ordenes', x.id)"
+                class="focus-ring w-fit rounded font-semibold text-ink"
+                >{{ x.customer }}</a
+              >
+              <span class="text-sm text-muted">{{ x.meta }}</span>
+            </div>
+            <a
+              [routerLink]="link('ordenes', x.id)"
+              [queryParams]="{ accion: 'agendar' }"
+              class="btn btn-secondary focus-ring h-10!"
+              >Agendar</a
+            >
+          </div>
+        }
+      </section>
+    </div>
+  }
+}

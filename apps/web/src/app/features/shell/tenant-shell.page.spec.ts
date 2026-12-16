@@ -82,9 +82,9 @@ describe('TenantShellPage', () => {
     const el = await enterAs('COORDINATOR', '/climasur');
     const [desktop, mobile] = [...el.querySelectorAll('nav[aria-label="Secciones"]')];
     const labels = (nav: Element | undefined) => [...nav!.querySelectorAll('a')].map((a) => a.textContent!.trim());
-    expect(labels(desktop)).toEqual(['Inicio', 'Clientes', 'Equipos', 'Miembros']);
+    expect(labels(desktop)).toEqual(['Inicio', 'Órdenes', 'Clientes', 'Equipos', 'Miembros']);
     // En celular, Miembros va dentro de «Más».
-    expect(labels(mobile)).toEqual(['Inicio', 'Clientes', 'Equipos', 'Más']);
+    expect(labels(mobile)).toEqual(['Inicio', 'Órdenes', 'Clientes', 'Equipos', 'Más']);
   });
 
   it('no muestra Clientes ni Equipos a un técnico', async () => {

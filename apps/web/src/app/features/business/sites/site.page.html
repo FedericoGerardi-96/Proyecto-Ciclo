@@ -35,6 +35,12 @@
             ><ciclo-icon name="pencil" [size]="18" />Editar sede</a
           >
           <a
+            [routerLink]="base('ordenes', 'nueva')"
+            [queryParams]="{ sede: s.id }"
+            class="btn btn-secondary focus-ring"
+            ><ciclo-icon name="clip" [size]="18" />Nueva orden</a
+          >
+          <a
             [routerLink]="base('equipos', 'nuevo')"
             [queryParams]="{ sede: s.id }"
             class="btn btn-primary focus-ring"

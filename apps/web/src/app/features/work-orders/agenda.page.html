@@ -1,0 +1,142 @@
+<ciclo-orders-header current="agenda" />
+
+<div class="flex flex-wrap items-center justify-between gap-3">
+  <h2 class="m-0 flex-[1_1_260px] text-xl leading-7 font-semibold">{{ title() }}</h2>
+  <div class="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+    <button
+      type="button"
+      class="btn btn-secondary focus-ring w-11 px-0!"
+      aria-label="Día anterior"
+      (click)="shift(-1)"
+    >
+      <ciclo-icon name="chevronLeft" [size]="18" />
+    </button>
+    <button
+      type="button"
+      class="btn btn-secondary focus-ring"
+      [attr.aria-pressed]="day() === today()"
+      (click)="goTo(today())"
+    >
+      Hoy
+    </button>
+    <button
+      type="button"
+      class="btn btn-secondary focus-ring w-11 px-0!"
+      aria-label="Día siguiente"
+      (click)="shift(1)"
+    >
+      <ciclo-icon name="chevronRight" [size]="18" />
+    </button>
+    <label for="ag-dia" class="sr-only">Ir a una fecha</label>
+    <input
+      id="ag-dia"
+      type="date"
+      class="field w-auto! flex-1 sm:flex-none"
+      [value]="day()"
+      (change)="goTo($any($event.target).value)"
+    />
+  </div>
+</div>
+
+@switch (state()) {
+  @case ('loading') {
+    <ciclo-loading text="Cargando la agenda…" />
+  }
+  @case ('error') {
+    <ciclo-load-error
+      title="No pudimos cargar la agenda"
+      text="Revisá tu conexión a internet y volvé a intentar. No se perdió nada de lo guardado."
+      (retry)="reload()"
+    />
+  }
+  @case ('ready') {
+    <div class="grid grid-cols-1 gap-4 md:grid-cols-[repeat(auto-fit,minmax(min(100%,320px),1fr))]">
+      @for (t of columns(); track t.id) {
+        <section
+          [attr.aria-label]="t.plainName"
+          class="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4"
+        >
+          <div class="flex items-center gap-3">
+            <span
+              aria-hidden="true"
+              class="flex size-10 flex-none items-center justify-center rounded-full bg-surface-muted text-sm font-semibold text-ink-soft"
+              >{{ t.initials }}</span
+            >
+            <div class="flex flex-col">
+              <h3 class="m-0 text-[17px] leading-6 font-semibold">{{ t.name }}</h3>
+              <span class="text-sm text-muted">{{ t.load }}</span>
+            </div>
+          </div>
+          @if (!t.items.length) {
+            <div
+              class="rounded-lg border border-dashed border-line-strong px-3 py-4 text-center text-sm text-muted"
+            >
+              Sin visitas este día.
+            </div>
+          }
+          @for (i of t.items; track i.id) {
+            @if (i.clash) {
+              <div
+                class="flex items-center gap-2 rounded-lg border border-warning-line bg-warning-bg px-3 py-2 text-sm font-medium text-warning"
+              >
+                <ciclo-icon name="warn" [size]="16" />{{ i.clash }}
+              </div>
+            }
+            @if (i.gap) {
+              <span class="px-1 text-[13px] text-muted">{{ i.gap }}</span>
+            }
+            <a
+              [routerLink]="link(i.id)"
+              class="focus-ring flex flex-col gap-2 rounded-lg border border-line p-3 text-ink no-underline hover:bg-canvas"
+            >
+              <span class="flex flex-wrap items-center justify-between gap-2">
+                <span class="text-[15px] font-semibold tabular-nums">{{ i.time }}</span>
+                <ciclo-order-tags
+                  [status]="i.status"
+                  [overdue]="i.overdue"
+                  [priority]="i.priority"
+                />
+              </span>
+              <span class="flex flex-col gap-0.5">
+                <span class="font-semibold">{{ i.customer }}</span>
+                <span class="text-sm text-ink-soft">{{ i.address }}</span>
+                <span class="text-sm text-muted">{{ i.work }}</span>
+              </span>
+            </a>
+          }
+          <a
+            [routerLink]="link('nueva')"
+            [queryParams]="{ tecnico: t.id, fecha: day() }"
+            class="focus-ring mt-auto inline-flex min-h-11 items-center gap-1.5 self-start rounded px-1 text-[15px] font-semibold text-primary-ink no-underline"
+            [attr.aria-label]="'Nueva orden para ' + t.plainName"
+            ><ciclo-icon name="plus" [size]="18" />Nueva orden</a
+          >
+        </section>
+      } @empty {
+        <div
+          class="rounded-xl border border-line bg-surface px-6 py-8 text-center text-[15px] text-muted"
+        >
+          Todavía no hay técnicos en la empresa.
+        </div>
+      }
+    </div>
+  }
+}
+
+@if (draftCount() > 0) {
+  <div
+    class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed border-line-strong bg-surface px-4 py-3"
+  >
+    <span class="text-[15px]">{{
+      draftCount() === 1
+        ? 'Hay 1 orden sin agendar.'
+        : 'Hay ' + draftCount() + ' órdenes sin agendar.'
+    }}</span>
+    <a
+      [routerLink]="link()"
+      [queryParams]="{ estado: 'DRAFT' }"
+      class="focus-ring inline-flex min-h-11 items-center gap-1.5 rounded text-[15px] font-semibold text-primary-ink no-underline"
+      >Ver sin agendar<ciclo-icon name="arrowRight" [size]="18"
+    /></a>
+  </div>
+}

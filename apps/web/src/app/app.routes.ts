@@ -39,6 +39,38 @@ export const routes: Routes = [
         loadComponent: () => import('./features/home/home.page').then((m) => m.HomePage),
       },
       {
+        // Órdenes de trabajo para la oficina (Hito 3). La API exige propietario o coordinador.
+        path: 'ordenes',
+        data: { [ROUTE_ROLES]: MANAGERS },
+        children: [
+          {
+            path: '',
+            title: 'Órdenes · Ciclo',
+            loadComponent: () => import('./features/work-orders/work-orders-list.page').then((m) => m.WorkOrdersListPage),
+          },
+          {
+            path: 'agenda',
+            title: 'Agenda · Ciclo',
+            loadComponent: () => import('./features/work-orders/agenda.page').then((m) => m.AgendaPage),
+          },
+          {
+            path: 'nueva',
+            title: 'Nueva orden · Ciclo',
+            loadComponent: () => import('./features/work-orders/work-order-form.page').then((m) => m.WorkOrderFormPage),
+          },
+          {
+            path: ':orderId',
+            title: 'Orden · Ciclo',
+            loadComponent: () => import('./features/work-orders/work-order.page').then((m) => m.WorkOrderPage),
+          },
+          {
+            path: ':orderId/editar',
+            title: 'Editar orden · Ciclo',
+            loadComponent: () => import('./features/work-orders/work-order-form.page').then((m) => m.WorkOrderFormPage),
+          },
+        ],
+      },
+      {
         // Clientes y sus sedes (Hito 2). La API exige propietario o coordinador.
         path: 'clientes',
         data: { [ROUTE_ROLES]: MANAGERS },

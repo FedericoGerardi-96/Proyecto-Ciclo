@@ -1,0 +1,445 @@
+<ciclo-crumbs [items]="crumbs()" />
+
+@switch (loadState()) {
+  @case ('loading') {
+    <ciclo-loading text="Cargando…" />
+  }
+  @case ('error') {
+    <ciclo-load-error title="No pudimos cargar los datos" (retry)="reloadInitial()" />
+  }
+  @case ('not-found') {
+    <ciclo-not-found title="No encontramos esta orden">
+      <a [routerLink]="base()" class="btn btn-primary focus-ring mt-2">Ver órdenes</a>
+    </ciclo-not-found>
+  }
+  @case ('closed') {
+    <div
+      class="flex flex-col items-center gap-3 rounded-xl border border-line bg-surface px-6 py-8 text-center"
+    >
+      <h1 class="m-0 text-xl font-bold">Esta orden ya está cerrada</h1>
+      <p class="m-0 max-w-[420px] text-[15px] leading-[22px] text-muted">
+        Una orden finalizada o cancelada no se edita. Si hace falta volver, creá otra orden.
+      </p>
+      <a [routerLink]="base(orderId()!)" class="btn btn-primary focus-ring mt-2">Ver la orden</a>
+    </div>
+  }
+  @case ('ready') {
+    <form
+      class="flex flex-col gap-5 lg:gap-6"
+      novalidate
+      aria-labelledby="fm-t"
+      (submit)="save($event)"
+    >
+      <h1 id="fm-t" class="m-0 text-2xl leading-tight font-bold tracking-[-0.02em] lg:text-[28px]">
+        {{ heading() }}
+      </h1>
+
+      @if (errors().length || networkError()) {
+        <ciclo-error-summary [errors]="errors()" [network]="networkError() && !errors().length" />
+      }
+      @if (serverMessage(); as m) {
+        <div
+          id="form-errors"
+          role="alert"
+          tabindex="-1"
+          class="flex gap-3 rounded-[10px] border border-danger-line bg-danger-bg px-4 py-3.5 outline-none"
+        >
+          <ciclo-icon name="alert" class="mt-px flex-none text-danger" />
+          <div class="flex flex-col items-start gap-1">
+            <span class="text-[15px] font-semibold text-danger">No se guardó</span>
+            <span class="text-sm leading-5 text-ink-soft">{{ m }}</span>
+            @if (editing()) {
+              <a
+                [routerLink]="base(orderId()!)"
+                class="focus-ring text-sm font-semibold text-primary-ink"
+                >Ver cómo quedó la orden</a
+              >
+            }
+          </div>
+        </div>
+      }
+
+      <!-- 1. ¿Dónde? -->
+      <section
+        aria-labelledby="f1"
+        class="flex flex-col gap-4 rounded-xl border border-line bg-surface p-4 lg:p-6"
+      >
+        <h2 id="f1" class="m-0 text-lg leading-[26px] font-semibold">1. ¿Dónde?</h2>
+
+        @if (site(); as s) {
+          <div class="flex items-center gap-3 rounded-[10px] bg-primary-subtle px-4 py-3">
+            <ciclo-icon name="pin" class="flex-none text-primary-ink" />
+            <div class="flex min-w-0 flex-1 flex-col">
+              <span class="text-[15px] font-semibold">{{ siteLabel(s) }}</span>
+              <span class="text-sm text-ink-soft">{{ s.address }}</span>
+            </div>
+            @if (!editing()) {
+              <button
+                type="button"
+                class="btn btn-secondary focus-ring h-10!"
+                (click)="changeSite()"
+              >
+                Cambiar
+              </button>
+            }
+          </div>
+
+          <fieldset id="f-eq" class="m-0 flex flex-col gap-2 border-0 p-0">
+            <legend class="mb-2 p-0 text-sm font-medium">¿Qué equipo es?</legend>
+            @if (siteEquipment.isLoading()) {
+              <span role="status" class="text-sm text-muted">Cargando los equipos de la sede…</span>
+            } @else if (siteEquipment.error()) {
+              <div role="alert" class="flex flex-wrap items-center gap-3 text-sm text-danger">
+                No pudimos cargar los equipos de la sede.
+                <button
+                  type="button"
+                  class="btn btn-secondary focus-ring h-10!"
+                  (click)="siteEquipment.reload()"
+                >
+                  Reintentar
+                </button>
+              </div>
+            } @else {
+              <div class="grid gap-2 sm:grid-cols-2">
+                @for (e of equipmentOptions(); track e.id) {
+                  <label
+                    class="flex min-h-14 cursor-pointer items-center gap-3 rounded-[10px] border px-3 py-2"
+                    [class]="
+                      equipmentId() === e.id
+                        ? 'border-2 border-primary bg-primary-subtle'
+                        : 'border-line-strong bg-surface'
+                    "
+                  >
+                    <input
+                      type="radio"
+                      name="f-eq"
+                      class="size-4 flex-none accent-[var(--brand-ink)]"
+                      [checked]="equipmentId() === e.id"
+                      (change)="equipmentId.set(e.id)"
+                    />
+                    <span class="flex flex-col">
+                      <span class="text-[15px] font-semibold">{{ e.title }}</span>
+                      <span class="text-[13px] text-muted">{{ e.detail }}</span>
+                    </span>
+                  </label>
+                }
+              </div>
+            }
+          </fieldset>
+          @if (openOrder(); as o) {
+            <div class="flex gap-3 rounded-[10px] border border-info-line bg-info-bg px-4 py-3">
+              <ciclo-icon name="info" class="mt-px flex-none text-info" />
+              <span class="text-sm leading-5 text-ink-soft"
+                >Este equipo ya tiene una orden abierta:
+                <a [routerLink]="base(o.id)" class="focus-ring font-semibold text-primary-ink">{{
+                  o.text
+                }}</a>. Podés crear otra igual.</span
+              >
+            </div>
+          }
+        } @else {
+          <div id="f-sede" class="flex flex-col gap-3">
+            @if (pickCustomerId()) {
+              @if (pickCustomer.hasValue()) {
+                @let c = pickCustomer.value();
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <span class="text-[15px] font-semibold"
+                    >¿En qué sede de {{ c.displayName }}?</span
+                  >
+                  <button
+                    type="button"
+                    class="focus-ring min-h-10 cursor-pointer rounded border-0 bg-transparent px-1 font-[inherit] text-sm font-semibold text-primary-ink underline"
+                    (click)="otherCustomer()"
+                  >
+                    Elegir otro cliente
+                  </button>
+                </div>
+                @if (!c.sites.length) {
+                  <p class="m-0 text-[15px] text-muted">
+                    Este cliente todavía no tiene sedes.
+                    <a
+                      [routerLink]="link('clientes', c.id, 'sedes', 'nueva')"
+                      class="focus-ring font-semibold text-primary-ink"
+                      >Agregar una sede</a
+                    >
+                  </p>
+                }
+                <ul class="m-0 flex list-none flex-col gap-2 p-0">
+                  @for (s of c.sites; track s.id) {
+                    <li>
+                      <button
+                        type="button"
+                        class="focus-ring flex min-h-14 w-full cursor-pointer items-center gap-3 rounded-[10px] border border-line-strong bg-surface px-3 py-2 text-left font-[inherit] text-ink hover:bg-canvas"
+                        (click)="chooseSite(c, s.id)"
+                      >
+                        <ciclo-icon name="pin" class="flex-none text-muted" />
+                        <span class="flex min-w-0 flex-1 flex-col">
+                          <span class="text-[15px] font-semibold">{{ siteTitle(s) }}</span>
+                          <span class="text-[13px] text-muted">{{ shortAddress(s) }}</span>
+                        </span>
+                        <ciclo-icon name="chevronRight" [size]="18" class="text-muted" />
+                      </button>
+                    </li>
+                  }
+                </ul>
+              } @else if (pickCustomer.error()) {
+                <div role="alert" class="flex flex-wrap items-center gap-3 text-sm text-danger">
+                  No pudimos cargar las sedes del cliente.
+                  <button
+                    type="button"
+                    class="btn btn-secondary focus-ring h-10!"
+                    (click)="pickCustomer.reload()"
+                  >
+                    Reintentar
+                  </button>
+                </div>
+              } @else {
+                <span role="status" class="text-sm text-muted">Cargando las sedes…</span>
+              }
+            } @else {
+              <div class="flex flex-col gap-1.5">
+                <label for="f-sede-q" class="text-sm font-medium"
+                  >Cliente o sede <span class="font-normal text-muted">· obligatorio</span></label
+                >
+                <div class="relative">
+                  <ciclo-icon
+                    name="search"
+                    class="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-muted"
+                  />
+                  <input
+                    id="f-sede-q"
+                    type="search"
+                    class="field pl-11!"
+                    autocomplete="off"
+                    placeholder="Nombre, teléfono o dirección"
+                    [value]="pickText()"
+                    [attr.aria-invalid]="error('f-sede') ? true : null"
+                    [attr.aria-describedby]="error('f-sede') ? 'e-sede' : null"
+                    (input)="onPickText($any($event.target).value)"
+                  />
+                </div>
+                @if (error('f-sede'); as e) {
+                  <p id="e-sede" class="m-0 text-sm font-medium text-danger">{{ e }}</p>
+                }
+              </div>
+              @if (customers.error()) {
+                <div role="alert" class="flex flex-wrap items-center gap-3 text-sm text-danger">
+                  No pudimos buscar clientes.
+                  <button
+                    type="button"
+                    class="btn btn-secondary focus-ring h-10!"
+                    (click)="customers.reload()"
+                  >
+                    Reintentar
+                  </button>
+                </div>
+              } @else {
+                <ul class="m-0 flex list-none flex-col gap-2 p-0" aria-label="Clientes">
+                  @for (c of pickResults(); track c.id) {
+                    <li>
+                      <button
+                        type="button"
+                        class="focus-ring flex min-h-14 w-full cursor-pointer items-center gap-3 rounded-[10px] border border-line-strong bg-surface px-3 py-2 text-left font-[inherit] text-ink hover:bg-canvas disabled:cursor-default disabled:opacity-60"
+                        [disabled]="!c.hasSites"
+                        (click)="selectCustomer(c.id)"
+                      >
+                        <ciclo-icon [name]="c.icon" class="flex-none text-muted" />
+                        <span class="flex min-w-0 flex-1 flex-col">
+                          <span class="text-[15px] font-semibold">{{ c.name }}</span>
+                          <span class="text-[13px] text-muted">{{ c.detail }}</span>
+                        </span>
+                        <ciclo-icon name="chevronRight" [size]="18" class="text-muted" />
+                      </button>
+                    </li>
+                  }
+                </ul>
+                @if (customers.hasValue() && !pickResults().length) {
+                  <p role="status" class="m-0 text-[15px] text-muted">
+                    No hay clientes con esos datos.
+                  </p>
+                }
+              }
+              <a
+                [routerLink]="link('clientes', 'nuevo')"
+                class="focus-ring inline-flex min-h-11 w-fit items-center gap-1.5 rounded text-[15px] font-semibold text-primary-ink no-underline"
+                ><ciclo-icon name="plus" [size]="18" />Es un cliente nuevo</a
+              >
+            }
+          </div>
+        }
+      </section>
+
+      <!-- 2. ¿Qué hay que hacer? -->
+      <section
+        aria-labelledby="f2"
+        class="flex flex-col gap-5 rounded-xl border border-line bg-surface p-4 lg:p-6"
+      >
+        <h2 id="f2" class="m-0 text-lg leading-[26px] font-semibold">2. ¿Qué hay que hacer?</h2>
+        <fieldset
+          id="f-serv"
+          class="m-0 flex flex-col gap-2 border-0 p-0"
+          [attr.aria-describedby]="error('f-serv') ? 'e-serv' : null"
+        >
+          <legend class="mb-2 p-0 text-sm font-medium">
+            Tipo de servicio <span class="font-normal text-muted">· obligatorio</span>
+          </legend>
+          <div class="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            @for (s of services; track s.value) {
+              <label
+                class="flex min-h-12 cursor-pointer items-center gap-3 rounded-[10px] border px-3 text-[15px] font-medium"
+                [class]="
+                  service() === s.value
+                    ? 'border-2 border-primary bg-primary-subtle'
+                    : 'border-line-strong bg-surface'
+                "
+              >
+                <input
+                  type="radio"
+                  name="f-serv"
+                  class="size-4 flex-none accent-[var(--brand-ink)]"
+                  [checked]="service() === s.value"
+                  (change)="service.set(s.value)"
+                />{{ s.label }}
+              </label>
+            }
+          </div>
+          @if (error('f-serv'); as e) {
+            <p id="e-serv" class="m-0 text-sm font-medium text-danger">{{ e }}</p>
+          }
+        </fieldset>
+        @if (steps().length) {
+          <div class="-mt-2 flex flex-col gap-2">
+            <button
+              type="button"
+              class="focus-ring inline-flex min-h-10 w-fit cursor-pointer items-center gap-1.5 rounded border-0 bg-transparent px-1 font-[inherit] text-sm font-semibold text-primary-ink"
+              [attr.aria-expanded]="showSteps()"
+              aria-controls="f-pasos"
+              (click)="showSteps.set(!showSteps())"
+            >
+              {{
+                steps().length === 1
+                  ? 'Ver el paso que va a seguir el técnico'
+                  : 'Ver los ' + steps().length + ' pasos que va a seguir el técnico'
+              }}
+              <ciclo-icon name="chevronDown" [size]="16" [class.rotate-180]="showSteps()" />
+            </button>
+            @if (showSteps()) {
+              <ol
+                id="f-pasos"
+                class="m-0 flex flex-col gap-1 rounded-lg bg-canvas py-3 pr-3 pl-8 text-sm"
+              >
+                @for (p of steps(); track p.label) {
+                  <li>
+                    {{ p.label }}
+                    @if (!p.required) {
+                      <span class="text-muted"> (opcional)</span>
+                    }
+                  </li>
+                }
+              </ol>
+            }
+          </div>
+        }
+        <div class="flex flex-col gap-1.5">
+          <label for="f-desc" class="text-sm font-medium"
+            >¿Qué contó el cliente? <span class="font-normal text-muted">· obligatorio</span></label
+          >
+          <textarea
+            id="f-desc"
+            class="field min-h-24! py-3!"
+            rows="3"
+            [attr.maxlength]="descriptionMax"
+            placeholder="Por ejemplo: no enfría, tira aire a temperatura ambiente."
+            [value]="description()"
+            [attr.aria-invalid]="error('f-desc') ? true : null"
+            [attr.aria-describedby]="error('f-desc') ? 'e-desc h-desc' : 'h-desc'"
+            (input)="description.set($any($event.target).value)"
+          ></textarea>
+          <p id="h-desc" class="m-0 text-sm text-muted">El técnico lo lee antes de salir.</p>
+          @if (error('f-desc'); as e) {
+            <p id="e-desc" class="m-0 text-sm font-medium text-danger">{{ e }}</p>
+          }
+        </div>
+        <fieldset class="m-0 flex flex-col gap-2 border-0 p-0">
+          <legend class="mb-2 p-0 text-sm font-medium">Prioridad</legend>
+          <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            @for (p of priorities; track p.value) {
+              <label
+                class="flex min-h-12 cursor-pointer items-center gap-3 rounded-[10px] border px-3 text-[15px] font-medium"
+                [class]="
+                  priority() === p.value
+                    ? 'border-2 border-primary bg-primary-subtle'
+                    : 'border-line-strong bg-surface'
+                "
+              >
+                <input
+                  type="radio"
+                  name="f-prio"
+                  class="size-4 flex-none accent-[var(--brand-ink)]"
+                  [checked]="priority() === p.value"
+                  (change)="priority.set(p.value)"
+                />{{ p.label }}
+              </label>
+            }
+          </div>
+        </fieldset>
+      </section>
+
+      <!-- 3. ¿Cuándo y quién? (solo en el alta) -->
+      @if (!editing()) {
+        <section
+          aria-labelledby="f3"
+          class="flex flex-col gap-4 rounded-xl border border-line bg-surface p-4 lg:p-6"
+        >
+          <div class="flex flex-col gap-1">
+            <h2 id="f3" class="m-0 text-lg leading-[26px] font-semibold">3. ¿Cuándo y quién?</h2>
+            <p class="m-0 text-[15px] text-muted">
+              Si todavía no lo sabés, dejalo en blanco y agendala después.
+            </p>
+          </div>
+          <ciclo-schedule-fields
+            prefix="f-fecha"
+            [value]="schedule()"
+            [people]="people.assignable()"
+            [errors]="scheduleErrs()"
+            (valueChange)="schedule.set($event)"
+          />
+        </section>
+      } @else {
+        <div
+          class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface px-4 py-3"
+        >
+          <span class="text-[15px]">{{ visitText() }}</span>
+          <a
+            [routerLink]="base(orderId()!)"
+            [queryParams]="{ accion: 'agendar' }"
+            class="btn btn-secondary focus-ring"
+            >{{ order.value()?.scheduledDate ? 'Reprogramar' : 'Agendar' }}</a
+          >
+        </div>
+      }
+
+      <div class="flex flex-col gap-3 sm:flex-row">
+        <button type="submit" class="btn btn-primary focus-ring" [attr.aria-busy]="saving()">
+          @if (saving()) {
+            <svg
+              class="spin"
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.5"
+              stroke-linecap="round"
+              aria-hidden="true"
+            >
+              <path d="M21 12a9 9 0 1 1-6.22-8.56" />
+            </svg>
+          }
+          {{ cta() }}
+        </button>
+        <a [routerLink]="cancelLink()" class="btn btn-secondary focus-ring">Cancelar</a>
+      </div>
+    </form>
+  }
+}
