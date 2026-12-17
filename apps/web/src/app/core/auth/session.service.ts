@@ -1,7 +1,7 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { computed, Injectable, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import { API, type Me, type Registration } from '../api/api';
+import { type AcceptedInvitation, API, type Me, type Registration } from '../api/api';
 
 /**
  * Sesión del usuario. La autenticación vive en una cookie HttpOnly (ADR-003):
@@ -49,6 +49,17 @@ export class SessionService {
     const me = await firstValueFrom(this.http.post<Me>(`${API}/auth/register`, data));
     this.state.set(me);
     return me;
+  }
+
+  /**
+   * Acepta una invitación (ADR-006). La API inicia una sesión nueva salvo que
+   * la actual ya sea la de la cuenta invitada.
+   */
+  async acceptInvitation(body: { token: string; displayName?: string; password?: string }): Promise<AcceptedInvitation> {
+    const accepted = await firstValueFrom(this.http.post<AcceptedInvitation>(`${API}/invitations/accept`, body));
+    const { slug: _slug, ...me } = accepted;
+    this.state.set(me);
+    return accepted;
   }
 
   /** Vuelve a consultar `/me` (p. ej. después de cambiar el nombre o el color de la empresa). */

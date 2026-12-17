@@ -8,6 +8,6 @@ import { SessionsService } from './sessions.service.js';
 @Module({
   controllers: [AuthController, MeController],
   providers: [AuthService, PasswordService, SessionsService, SessionAuthGuard],
-  exports: [SessionAuthGuard],
+  exports: [SessionAuthGuard, AuthService, PasswordService, SessionsService],
 })
 export class AuthModule {}

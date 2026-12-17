@@ -1,0 +1,298 @@
+<div
+  class="flex min-h-dvh flex-col items-center bg-canvas px-5 pt-6 pb-10 text-ink sm:justify-center sm:py-16"
+>
+  <main class="flex w-full max-w-[420px] flex-col gap-6">
+    <ciclo-logo />
+
+    @switch (state()) {
+      @case ('loading') {
+        <div
+          class="flex justify-center rounded-xl border border-line bg-surface p-10"
+          role="status"
+        >
+          <ciclo-icon name="spinner" [size]="28" [stroke]="2.5" class="spin text-muted" />
+          <span class="sr-only">Cargando la invitación…</span>
+        </div>
+      }
+
+      @case ('problem') {
+        <section
+          class="flex flex-col items-center gap-3 rounded-xl border border-line bg-surface px-6 py-8 text-center"
+          aria-labelledby="inv-problem-t"
+        >
+          <span
+            aria-hidden="true"
+            class="flex size-16 items-center justify-center rounded-full bg-warning-bg text-warning"
+          >
+            <ciclo-icon
+              [name]="
+                problem() === 'network' ? 'wifiOff' : problem() === 'locked' ? 'clock' : 'ban'
+              "
+              [size]="28"
+              [stroke]="1.75"
+            />
+          </span>
+          @switch (problem()) {
+            @case ('expired') {
+              <h1 id="inv-problem-t" class="m-0 text-xl leading-7 font-bold">
+                Esta invitación venció
+              </h1>
+              <p class="m-0 text-[15px] leading-[22px] text-ink-soft">
+                Los enlaces duran 7 días. Pedile a quien te invitó que te mande uno nuevo.
+              </p>
+            }
+            @case ('revoked') {
+              <h1 id="inv-problem-t" class="m-0 text-xl leading-7 font-bold">
+                Esta invitación fue anulada
+              </h1>
+              <p class="m-0 text-[15px] leading-[22px] text-ink-soft">
+                Si creés que es un error, hablá con quien te invitó.
+              </p>
+            }
+            @case ('used') {
+              <h1 id="inv-problem-t" class="m-0 text-xl leading-7 font-bold">
+                Esta invitación ya se usó
+              </h1>
+              <p class="m-0 text-[15px] leading-[22px] text-ink-soft">
+                Cada enlace sirve una sola vez. Si ya creaste tu cuenta, iniciá sesión.
+              </p>
+              <a routerLink="/login" class="btn btn-primary focus-ring mt-2 w-full"
+                >Iniciar sesión</a
+              >
+            }
+            @case ('suspended') {
+              <h1 id="inv-problem-t" class="m-0 text-xl leading-7 font-bold">
+                La empresa está suspendida
+              </h1>
+              <p class="m-0 text-[15px] leading-[22px] text-ink-soft">
+                Por ahora no se pueden sumar personas. Hablá con quien te invitó.
+              </p>
+            }
+            @case ('network') {
+              <h1 id="inv-problem-t" class="m-0 text-xl leading-7 font-bold">
+                No pudimos abrir la invitación
+              </h1>
+              <p class="m-0 text-[15px] leading-[22px] text-ink-soft">
+                Revisá tu conexión y volvé a intentar.
+              </p>
+              <button type="button" class="btn btn-primary focus-ring mt-2 w-full" (click)="load()">
+                <ciclo-icon name="refresh" [size]="18" />Reintentar
+              </button>
+            }
+            @case ('locked') {
+              <h1 id="inv-problem-t" class="m-0 text-xl leading-7 font-bold">
+                Demasiados intentos
+              </h1>
+              <p class="m-0 text-[15px] leading-[22px] text-ink-soft">
+                Por seguridad pausamos un momento. Esperá un minuto y volvé a intentar.
+              </p>
+              <button type="button" class="btn btn-primary focus-ring mt-2 w-full" (click)="load()">
+                <ciclo-icon name="refresh" [size]="18" />Reintentar
+              </button>
+            }
+            @default {
+              <h1 id="inv-problem-t" class="m-0 text-xl leading-7 font-bold">
+                El enlace no es válido
+              </h1>
+              <p class="m-0 text-[15px] leading-[22px] text-ink-soft">
+                Revisá que esté completo (a veces se corta al copiarlo) o pedile a quien te invitó
+                que te mande uno nuevo.
+              </p>
+            }
+          }
+        </section>
+      }
+
+      @case ('ready') {
+        @if (preview(); as p) {
+          <section
+            class="flex flex-col gap-4 rounded-xl border border-line bg-surface p-5"
+            aria-labelledby="inv-t"
+          >
+            <div class="flex items-center gap-3">
+              <span
+                aria-hidden="true"
+                class="flex size-12 flex-none items-center justify-center rounded-[10px] bg-primary text-base font-bold text-primary-contrast"
+                >{{ tenantInitials() }}</span
+              >
+              <span class="text-lg leading-6 font-semibold">{{ p.tenant.name }}</span>
+            </div>
+            <h1 id="inv-t" class="m-0 text-[26px] leading-8 font-bold tracking-[-0.02em]">
+              Te invitaron a sumarte como {{ roleLabel() }}
+            </h1>
+            <p class="m-0 text-[15px] leading-[22px] text-ink-soft">
+              {{ p.invitedBy }} te invitó a usar Ciclo en {{ p.tenant.name }}. La invitación es para
+              <strong class="font-semibold text-ink">{{ p.email }}</strong>.
+            </p>
+          </section>
+
+          @switch (mode()) {
+            @case ('otherSession') {
+              <div
+                role="status"
+                class="flex flex-col gap-3 rounded-xl border border-warning-line bg-warning-bg p-4"
+              >
+                <p class="m-0 text-[15px] leading-[22px] text-warning">
+                  Tenés abierta la sesión de
+                  <strong class="font-semibold">{{ me()?.user?.email }}</strong>, pero la invitación
+                  es para <strong class="font-semibold">{{ p.email }}</strong>.
+                </p>
+                <button type="button" class="btn btn-primary focus-ring w-full" (click)="signOut()">
+                  Cerrar esa sesión y seguir
+                </button>
+              </div>
+            }
+
+            @default {
+              <form
+                class="flex flex-col gap-5"
+                novalidate
+                (submit)="$event.preventDefault(); accept()"
+                aria-labelledby="inv-form-t"
+              >
+                <h2 id="inv-form-t" class="m-0 text-lg leading-[26px] font-semibold">
+                  @switch (mode()) {
+                    @case ('newAccount') {
+                      Creá tu cuenta
+                    }
+                    @case ('password') {
+                      Confirmá que sos vos
+                    }
+                    @default {
+                      Ya estás con tu cuenta
+                    }
+                  }
+                </h2>
+
+                @if (submitError() === 'network') {
+                  <div
+                    role="alert"
+                    class="flex gap-3 rounded-[10px] border border-danger-line bg-danger-bg px-4 py-3 text-danger"
+                  >
+                    <ciclo-icon name="wifiOff" class="mt-0.5 flex-none" />
+                    <span class="text-[15px]"
+                      >No pudimos conectarnos. Revisá tu conexión y volvé a intentar.</span
+                    >
+                  </div>
+                } @else if (submitError() === 'locked') {
+                  <div
+                    role="alert"
+                    class="flex gap-3 rounded-[10px] border border-warning-line bg-warning-bg px-4 py-3 text-warning"
+                  >
+                    <ciclo-icon name="clock" class="mt-0.5 flex-none" />
+                    <span class="text-[15px]"
+                      >Demasiados intentos. Esperá un minuto y volvé a intentar.</span
+                    >
+                  </div>
+                } @else if (submitError() === 'alreadyMember') {
+                  <div
+                    role="alert"
+                    class="flex flex-col gap-2 rounded-[10px] border border-info-line bg-info-bg px-4 py-3 text-info"
+                  >
+                    <span class="text-[15px]">Ya sos parte de {{ p.tenant.name }}.</span>
+                    <a
+                      [routerLink]="['/', p.tenant.slug]"
+                      class="focus-ring font-semibold underline"
+                      >Entrar a {{ p.tenant.name }}</a
+                    >
+                  </div>
+                }
+
+                @if (mode() === 'newAccount') {
+                  <div class="flex flex-col gap-1.5">
+                    <label for="inv-name" class="text-sm leading-5 font-medium"
+                      >Tu nombre y apellido</label
+                    >
+                    <input
+                      id="inv-name"
+                      class="field"
+                      type="text"
+                      autocomplete="name"
+                      [value]="displayName()"
+                      [readOnly]="saving()"
+                      [class.border-danger]="nameError()"
+                      [attr.aria-invalid]="nameError() ? true : null"
+                      [attr.aria-describedby]="nameError() ? 'inv-name-err' : 'inv-name-hint'"
+                      (input)="onName($any($event.target).value)"
+                    />
+                    @if (nameError()) {
+                      <p id="inv-name-err" class="m-0 text-sm leading-5 font-medium text-danger">
+                        {{ nameError() }}
+                      </p>
+                    } @else {
+                      <p id="inv-name-hint" class="m-0 text-sm leading-5 text-muted">
+                        Así te ven en la oficina y en las visitas.
+                      </p>
+                    }
+                  </div>
+                }
+
+                @if (mode() === 'newAccount' || mode() === 'password') {
+                  <div class="flex flex-col gap-1.5">
+                    <label for="inv-pass" class="text-sm leading-5 font-medium">
+                      {{
+                        mode() === 'newAccount' ? 'Elegí una contraseña' : 'Tu contraseña de Ciclo'
+                      }}
+                    </label>
+                    <div class="relative">
+                      <input
+                        id="inv-pass"
+                        class="field pr-[52px]!"
+                        [type]="showPassword() ? 'text' : 'password'"
+                        [attr.autocomplete]="
+                          mode() === 'newAccount' ? 'new-password' : 'current-password'
+                        "
+                        [value]="password()"
+                        [readOnly]="saving()"
+                        [class.border-danger]="passwordError()"
+                        [attr.aria-invalid]="passwordError() ? true : null"
+                        [attr.aria-describedby]="passwordError() ? 'inv-pass-err' : 'inv-pass-hint'"
+                        (input)="onPassword($any($event.target).value)"
+                      />
+                      <button
+                        type="button"
+                        class="focus-ring absolute top-0.5 right-0.5 bottom-0.5 flex w-11 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent text-muted"
+                        [attr.aria-label]="
+                          showPassword() ? 'Ocultar contraseña' : 'Mostrar contraseña'
+                        "
+                        [attr.aria-pressed]="showPassword()"
+                        (click)="showPassword.set(!showPassword())"
+                      >
+                        <ciclo-icon [name]="showPassword() ? 'eyeOff' : 'eye'" [size]="20" />
+                      </button>
+                    </div>
+                    @if (passwordError()) {
+                      <p id="inv-pass-err" class="m-0 text-sm leading-5 font-medium text-danger">
+                        {{ passwordError() }}
+                      </p>
+                    } @else {
+                      <p id="inv-pass-hint" class="m-0 text-sm leading-5 text-muted">
+                        {{
+                          mode() === 'newAccount'
+                            ? 'Al menos 10 caracteres. Una frase que recuerdes es mejor que una palabra rara.'
+                            : 'Ya tenés cuenta con ' + p.email + '.'
+                        }}
+                      </p>
+                    }
+                  </div>
+                }
+
+                <button
+                  type="submit"
+                  class="btn btn-primary focus-ring w-full"
+                  [attr.aria-busy]="saving()"
+                >
+                  @if (saving()) {
+                    <ciclo-icon name="spinner" [size]="18" class="spin" />Entrando…
+                  } @else {
+                    {{ mode() === 'newAccount' ? 'Crear cuenta y entrar' : 'Aceptar y entrar' }}
+                  }
+                </button>
+              </form>
+            }
+          }
+        }
+      }
+    }
+  </main>
+</div>

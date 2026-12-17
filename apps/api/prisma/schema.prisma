@@ -69,8 +69,8 @@ enum CapacityUnit {
   @@map("capacity_unit")
 }
 
+/// Las invitaciones pendientes viven en `tenant_invitations` (ADR-006): la membresía nace al aceptar.
 enum MembershipStatus {
-  INVITED
   ACTIVE
   DISABLED
 
@@ -127,7 +127,7 @@ model User {
   id           String   @id @default(uuid(7)) @db.Uuid
   /// Normalizado en minúsculas (CHECK en la migración).
   email        String   @unique @db.VarChar(254)
-  /// Hash Argon2id. Nulo mientras la cuenta no tenga contraseña (p. ej. invitación pendiente).
+  /// Hash Argon2id. Nulo = la cuenta no puede iniciar sesión con contraseña.
   passwordHash String?  @map("password_hash") @db.Text
   displayName  String   @map("display_name") @db.VarChar(120)
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
@@ -179,6 +179,7 @@ model Tenant {
   equipment     Equipment[]
   workOrders    WorkOrder[]
   counters      TenantCounter[]
+  invitations   TenantInvitation[]
 
   @@map("tenants")
 }
@@ -198,6 +199,33 @@ model TenantSettings {
   @@map("tenant_settings")
 }
 
+/// Invitación de una persona a sumarse a la empresa (ADR-006). Un solo uso, vence a los 7 días.
+/// Índice único parcial en la migración: una sola pendiente por email y empresa.
+model TenantInvitation {
+  id                    String         @id @default(uuid(7)) @db.Uuid
+  tenantId              String         @map("tenant_id") @db.Uuid
+  /// Normalizado en minúsculas (CHECK en la migración).
+  email                 String         @db.VarChar(254)
+  /// Coordinador o técnico: la propiedad no se transfiere por invitación (CHECK en la migración).
+  role                  MembershipRole
+  /// SHA-256 del token del enlace (32 bytes). El token solo se muestra al crearlo o regenerarlo.
+  tokenHash             Bytes          @unique @map("token_hash")
+  expiresAt             DateTime       @map("expires_at") @db.Timestamptz(6)
+  invitedByMembershipId String         @map("invited_by_membership_id") @db.Uuid
+  acceptedAt            DateTime?      @map("accepted_at") @db.Timestamptz(6)
+  revokedAt             DateTime?      @map("revoked_at") @db.Timestamptz(6)
+  revokedByMembershipId String?        @map("revoked_by_membership_id") @db.Uuid
+  createdAt             DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant    Tenant            @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  invitedBy TenantMembership  @relation("InvitationSender", fields: [tenantId, invitedByMembershipId], references: [tenantId, id], onDelete: Restrict)
+  revokedBy TenantMembership? @relation("InvitationRevoker", fields: [tenantId, revokedByMembershipId], references: [tenantId, id], onDelete: Restrict)
+
+  @@index([tenantId, createdAt])
+  @@map("tenant_invitations")
+}
+
 /// Pertenencia de un usuario a una empresa, con su rol.
 model TenantMembership {
   id        String           @id @default(uuid(7)) @db.Uuid
@@ -215,6 +243,8 @@ model TenantMembership {
   createdWorkOrders  WorkOrder[]              @relation("WorkOrderCreator")
   workOrderEvents    WorkOrderEvent[]
   checkedItems       WorkOrderChecklistItem[]
+  sentInvitations    TenantInvitation[]       @relation("InvitationSender")
+  revokedInvitations TenantInvitation[]       @relation("InvitationRevoker")
 
   @@unique([tenantId, userId])
   /// Destino de FK compuestas (p. ej. técnico asignado a una visita del mismo tenant).

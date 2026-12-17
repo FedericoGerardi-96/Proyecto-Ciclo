@@ -133,7 +133,7 @@ Confirmadas el 08/12/2026 tal como se propusieron (revisables con el Hito 0):
 3. **Cierre directo por el técnico:** al finalizar, la orden pasa a `COMPLETED` sin revisión de la oficina. La validación por coordinación queda como política futura por empresa.
 4. **Sin reapertura** de órdenes cerradas en este hito; un cierre por error se corrige con una nota en una orden nueva. Alternativa: permitir que coordinación reabra (`COMPLETED` → `IN_PROGRESS`) con motivo auditado.
 5. **Historial del técnico:** ve sus órdenes cerradas, pero no las que le reasignaron a otro.
-6. **Invitar técnicos** sigue fuera: en la demo ya existen (Diego en ClimaSur). Sin invitaciones, una empresa real no puede sumar personal; propongo hacerlo como incremento aparte apenas cierre este hito.
+6. **Invitar técnicos** sigue fuera: en la demo ya existen (Diego en ClimaSur). Sin invitaciones, una empresa real no puede sumar personal; propongo hacerlo como incremento aparte apenas cierre este hito. → Hecho en [Invitaciones al personal](invitaciones-personal.md) (ADR-006).
 7. **Diseño:** los incrementos 4 y 5 necesitan pantallas de Claude Design (coordinación y técnico). Conviene pedirlas mientras se hacen los incrementos 1 a 3.
 
 ## 8. Riesgos

@@ -80,7 +80,7 @@ let counter = 0;
 export interface MemberSpec {
   tenantSlug: string;
   role: 'OWNER' | 'COORDINATOR' | 'TECHNICIAN';
-  status?: 'INVITED' | 'ACTIVE' | 'DISABLED';
+  status?: 'ACTIVE' | 'DISABLED';
   /** Si se indica, reutiliza ese usuario (persona con membresías en varias empresas). */
   email?: string;
 }
@@ -88,8 +88,8 @@ export interface MemberSpec {
 export const MEMBER_PASSWORD = 'clave-de-miembro-123';
 
 /**
- * Suma un miembro a una empresa directamente en la base (las invitaciones
- * todavía no existen). Crea el usuario si el email no está registrado.
+ * Suma un miembro a una empresa directamente en la base (atajo de los tests;
+ * el camino real es la invitación). Crea el usuario si el email no está registrado.
  */
 export async function addMember(ctx: TestApp, spec: MemberSpec): Promise<{ email: string }> {
   counter += 1;

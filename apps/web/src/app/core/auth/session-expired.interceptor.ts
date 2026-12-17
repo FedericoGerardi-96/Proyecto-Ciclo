@@ -6,7 +6,7 @@ import { API } from '../api/api';
 import { SessionService } from './session.service';
 
 /** Rutas cuyo 401 es una respuesta esperada, no una sesión vencida. */
-const EXPECTED_401 = [`${API}/auth/login`, `${API}/me`];
+const EXPECTED_401 = [`${API}/auth/login`, `${API}/me`, `${API}/invitations/accept`];
 
 /**
  * Si la API responde 401 con una sesión que creíamos vigente (venció por

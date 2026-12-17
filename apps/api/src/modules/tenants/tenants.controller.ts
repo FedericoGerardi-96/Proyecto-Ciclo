@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Patch } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseUUIDPipe, Patch } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiCookieAuth,
@@ -15,6 +15,7 @@ import { CurrentTenant, RequireTenant, Roles, type TenantContext } from '../tena
 import {
   CurrentTenantResponse,
   TenantMemberResponse,
+  UpdateMemberDto,
   UpdateTenantSettingsDto,
 } from './dto/tenants.dto.js';
 import { TenantsService } from './tenants.service.js';
@@ -55,5 +56,18 @@ export class TenantsController {
   @ApiOkResponse({ type: [TenantMemberResponse] })
   members(@CurrentTenant() ctx: TenantContext): Promise<TenantMemberResponse[]> {
     return this.tenants.members(ctx);
+  }
+
+  @Patch('members/:id')
+  @Roles('OWNER')
+  @ApiOperation({ summary: 'Quita o devuelve el acceso de un miembro (solo propietario; no a otro propietario ni a uno mismo)' })
+  @ApiOkResponse({ type: TenantMemberResponse })
+  @ApiUnprocessableEntityResponse({ description: 'VALIDATION_ERROR' })
+  updateMember(
+    @CurrentTenant() ctx: TenantContext,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdateMemberDto,
+  ): Promise<TenantMemberResponse> {
+    return this.tenants.updateMember(ctx, id, dto);
   }
 }

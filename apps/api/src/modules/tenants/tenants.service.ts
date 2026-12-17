@@ -1,12 +1,20 @@
-import { Injectable } from '@nestjs/common';
+import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { ScopedDb } from '../../prisma/scoped-db.js';
 import type { TenantContext } from '../tenancy/tenant-context.js';
 import { contrastTextColor, DEFAULT_PRIMARY_COLOR } from './brand-color.js';
 import type {
   CurrentTenantResponse,
   TenantMemberResponse,
+  UpdateMemberDto,
   UpdateTenantSettingsDto,
 } from './dto/tenants.dto.js';
+
+const MEMBER_SELECT = {
+  id: true,
+  role: true,
+  status: true,
+  user: { select: { id: true, displayName: true, email: true } },
+} as const;
 
 /**
  * Todas las operaciones reciben el `TenantContext` verificado y filtran por
@@ -68,19 +76,42 @@ export class TenantsService {
     return this.current(ctx);
   }
 
-  /** Miembros de la empresa activa (incluye invitados y deshabilitados, para administrarlos). */
+  /** Miembros de la empresa activa (incluye deshabilitados, para administrarlos). Las invitaciones van aparte. */
   members(ctx: TenantContext): Promise<TenantMemberResponse[]> {
     return this.db.forTenant(ctx, (tx) =>
       tx.tenantMembership.findMany({
         where: { tenantId: ctx.tenantId },
         orderBy: [{ role: 'asc' }, { createdAt: 'asc' }],
-        select: {
-          id: true,
-          role: true,
-          status: true,
-          user: { select: { id: true, displayName: true, email: true } },
-        },
+        select: MEMBER_SELECT,
       }),
     );
+  }
+
+  /**
+   * Quita o devuelve el acceso. `TenantGuard` exige membresía activa en cada
+   * request, así que el corte es inmediato. Nunca sobre un propietario (la
+   * empresa no puede quedar sin dueño) ni sobre uno mismo.
+   */
+  updateMember(ctx: TenantContext, id: string, dto: UpdateMemberDto): Promise<TenantMemberResponse> {
+    return this.db.forTenant(ctx, async (tx) => {
+      const member = await tx.tenantMembership.findUnique({
+        where: { tenantId_id: { tenantId: ctx.tenantId, id } },
+        select: { role: true },
+      });
+      if (!member) {
+        throw new NotFoundException({ code: 'MEMBER_NOT_FOUND', message: 'No encontramos a esa persona en la empresa' });
+      }
+      if (member.role === 'OWNER' || id === ctx.membershipId) {
+        throw new ForbiddenException({
+          code: 'CANNOT_CHANGE_MEMBER',
+          message: 'No se puede cambiar el acceso de un propietario ni el propio',
+        });
+      }
+      return tx.tenantMembership.update({
+        where: { tenantId_id: { tenantId: ctx.tenantId, id } },
+        data: { status: dto.status },
+        select: MEMBER_SELECT,
+      });
+    });
   }
 }

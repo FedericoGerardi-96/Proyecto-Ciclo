@@ -10,6 +10,7 @@ import { CustomersModule } from './modules/customers/customers.module.js';
 import { EquipmentModule } from './modules/equipment/equipment.module.js';
 import { SessionAuthGuard } from './modules/auth/session-auth.guard.js';
 import { HealthModule } from './modules/health/health.module.js';
+import { InvitationsModule } from './modules/invitations/invitations.module.js';
 import { TenancyModule } from './modules/tenancy/tenancy.module.js';
 import { TenantGuard } from './modules/tenancy/tenant.guard.js';
 import { TenantsModule } from './modules/tenants/tenants.module.js';
@@ -44,6 +45,7 @@ const MINUTE = 60_000;
     AuthModule,
     TenancyModule,
     TenantsModule,
+    InvitationsModule,
     CustomersModule,
     EquipmentModule,
     WorkOrdersModule,

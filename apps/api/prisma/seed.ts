@@ -25,18 +25,22 @@ if (!DATABASE_MIGRATION_URL) {
 const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: DATABASE_MIGRATION_URL }) });
 try {
   const passwords = new PasswordService();
-  await seedDemo(db, (password) => passwords.hash(password));
+  const invitations = await seedDemo(db, (password) => passwords.hash(password));
 
   console.log('Datos demo cargados (SIMULACIÓN, solo desarrollo).\n');
   for (const company of DEMO_COMPANIES) {
     console.log(`${company.name}  ·  X-Tenant: ${company.slug}  ·  color ${company.primaryColor}`);
     for (const member of company.members) {
       const person = DEMO_PEOPLE.find((p) => p.email === member.email)!;
-      const note = member.status === 'INVITED' ? '  (invitación pendiente, sin acceso)' : '';
+      const note = member.invited ? '  (invitación pendiente, sin cuenta)' : '';
       console.log(`  ${member.role.padEnd(11)} ${person.displayName.padEnd(15)} ${person.email}${note}`);
     }
   }
   console.log(`\nContraseña de todas las cuentas demo: ${DEMO_PASSWORD}`);
+  for (const invitation of invitations) {
+    // El token solo existe ahora (la base guarda su hash): si se pierde, el propietario genera otro.
+    console.log(`Enlace de invitación de ${invitation.email}: http://localhost:4200/invitacion#${invitation.token}`);
+  }
 } catch (error) {
   console.error('No se pudieron cargar los datos demo:', error);
   process.exitCode = 1;
