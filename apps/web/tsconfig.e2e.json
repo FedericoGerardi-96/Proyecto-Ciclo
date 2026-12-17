@@ -1,0 +1,9 @@
+/* Pruebas de interfaz con Playwright (e2e/ y playwright.config.ts): corren en Node, no en el navegador. */
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": ["node"],
+    "noEmit": true
+  },
+  "include": ["e2e/**/*.ts", "playwright.config.ts"]
+}

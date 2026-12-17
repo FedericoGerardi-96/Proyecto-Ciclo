@@ -30,5 +30,6 @@ test/                e2e
 | `db:migrate` | Crea/aplica migraciones en desarrollo (`prisma migrate dev`) |
 | `db:deploy` | Aplica migraciones pendientes (CI/producción) |
 | `db:generate` | Regenera el cliente Prisma |
+| `db:e2e` | Crea, migra y siembra con la demo la base `ciclo_e2e_test` de las pruebas de interfaz (lo corre `pnpm test:ui`) |
 
 Variables de entorno: ver `.env.example`. La app no arranca si falta alguna obligatoria.

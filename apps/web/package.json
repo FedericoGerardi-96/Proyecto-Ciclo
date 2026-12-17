@@ -7,9 +7,10 @@
     "start": "ng serve",
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
-    "typecheck": "tsc --noEmit -p tsconfig.app.json",
+    "typecheck": "tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.e2e.json",
     "test": "ng test --watch=false",
-    "lint": "oxlint --type-aware src/"
+    "lint": "oxlint --type-aware src/ e2e/",
+    "test:ui": "playwright test"
   },
   "private": true,
   "dependencies": {
@@ -28,7 +29,10 @@
     "@angular/build": "^22.3.0",
     "@angular/cli": "^22.3.0",
     "@angular/compiler-cli": "^22.3.0",
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.66.0",
     "@tailwindcss/postcss": "^4.1.12",
+    "@types/node": "^24.19.4",
     "jsdom": "^31.0.0",
     "oxlint": "^1.95.0",
     "oxlint-tsgolint": "^7.0.2009",

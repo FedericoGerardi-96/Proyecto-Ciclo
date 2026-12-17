@@ -5,6 +5,10 @@ coverage/
 .angular/
 *.tsbuildinfo
 
+# Resultados de Playwright (pnpm test:ui)
+test-results/
+playwright-report/
+
 # Cliente Prisma generado
 apps/api/src/generated/
 

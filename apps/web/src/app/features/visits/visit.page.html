@@ -194,7 +194,11 @@
       >
         <div class="flex max-w-[760px] flex-col gap-2">
           @if (actionError()) {
-            <p role="alert" class="m-0 flex items-start gap-2 text-sm font-medium text-danger">
+            <p
+              id="ay-emp"
+              role="alert"
+              class="m-0 flex items-start gap-2 text-sm font-medium text-danger"
+            >
               <ciclo-icon name="alert" [size]="18" class="mt-px flex-none" />{{ actionError() }}
             </p>
           } @else {
