@@ -1,6 +1,6 @@
 # Hito 3 — Órdenes y técnicos: plan
 
-> Estado: **cerrado** (16/12/2026) · Última revisión: 16/12/2026 · Anterior: [Hito 2](hito-2-clientes-sedes-equipos.md)
+> Estado: **cerrado** (16/12/2026) · Última revisión: 16/12/2026 · Anterior: [Hito 2](hito-2-clientes-sedes-equipos.md) · Siguiente: [Hito 4](hito-4-mantenimiento-y-dashboard.md)
 > Entregable del hito (especificación §16): flujo vertical completo, desde la orden hasta la intervención cerrada.
 > Historias: HU-03 «Trabajo móvil» y HU-05 «Aislamiento» (§17). Flujos: §5.3 y §5.4. Criterios: §15.3.
 

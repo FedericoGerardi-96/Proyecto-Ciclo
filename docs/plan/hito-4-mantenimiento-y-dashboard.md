@@ -1,0 +1,142 @@
+# Hito 4 — Próximo mantenimiento y dashboard: plan
+
+> Estado: **en curso** · Decisiones confirmadas el 17/12/2026 · Anterior: [Hito 3](hito-3-ordenes-y-tecnicos.md)
+> Entregable del hito (especificación §16): MVP demostrable con la propuesta de valor central.
+> Historia: HU-04 «Próxima oportunidad» (§17). Flujo: §5.5. Criterio pendiente del §15.3: «puedo crear la próxima fecha sugerida de mantenimiento».
+
+## 1. Objetivo del usuario
+
+- **Técnico, al cerrar una visita:** puede proponer cuándo conviene volver («en 6 meses»). No le suma un paso obligatorio.
+- **Coordinador o propietario:**
+  - ve qué equipos tienen un mantenimiento próximo o vencido y a quién contactar hoy;
+  - prepara un mensaje de WhatsApp que manda a mano;
+  - anota cómo le fue con el cliente;
+  - cuando el cliente confirma, crea la orden nueva sin volver a cargar los datos.
+- **Inicio:** responde «¿qué necesita mi atención hoy?»: órdenes de hoy, sin asignar, en curso y terminadas, más los mantenimientos para contactar.
+- **Resultado:** el ciclo `trabajo → informe → próxima oportunidad` (§1) se cierra y vuelve a empezar con una orden nueva.
+
+## 2. Reglas de negocio
+
+- **Plan de mantenimiento:** es una fecha objetivo para un equipo, separada de la orden histórica.
+  - Guarda de dónde salió: la orden en la que se propuso, o una carga a mano desde la ficha del equipo.
+  - Guarda un intervalo opcional en meses, solo como referencia para proponer la fecha siguiente.
+- **Un plan abierto por equipo.** Proponer otro sobre un equipo que ya tiene uno abierto cambia la fecha de ese plan; no crea uno nuevo. Así no se duplica el contacto (§5.5.6).
+- **Estados guardados:**
+
+  | Estado | Significa |
+  | --- | --- |
+  | `PENDING` | Todavía no se contactó al cliente. |
+  | `CONTACTED` | Hubo al menos un contacto sin respuesta definitiva. |
+  | `CONFIRMED` | El cliente aceptó y hay una orden nueva. |
+  | `DISMISSED` | El cliente no quiere, o el equipo ya no está. Lleva motivo. |
+
+- **Estados que se calculan:** «próximo» y «vencido» no se guardan. Salen de comparar la fecha con el día de hoy en la zona horaria de la empresa, igual que «atrasada» en las órdenes.
+  - **Próximo:** abierto y vence dentro de los próximos 30 días (decisión 3).
+  - **Vencido:** abierto y con la fecha ya pasada.
+- **Contactos:** cada uno queda registrado con canal, resultado, nota opcional, quién y cuándo.
+  - Canales: WhatsApp, teléfono, otro.
+  - Resultados: no contestó, volver a llamar, confirmó, no quiere.
+  - El historial de contactos no se edita (igual que los eventos de las órdenes).
+  - Si en los últimos 3 días ya hubo un contacto, la pantalla lo avisa, pero no lo bloquea.
+- **Confirmar crea una orden nueva** (§5.5.5):
+  - Tipo de servicio «mantenimiento preventivo», para el mismo equipo y la misma sede.
+  - Queda vinculada al plan, que pasa a `CONFIRMED`; nunca se reutiliza la orden anterior.
+  - Se puede agendar en el mismo paso, con fecha y técnico, o dejar sin agendar.
+- **Al finalizar la orden de un plan confirmado:** el técnico o la oficina pueden proponer el próximo, y el ciclo sigue.
+- **Mensaje de WhatsApp:** un texto armado con el nombre del cliente, el equipo y la empresa.
+  - Se abre con un enlace `wa.me` al teléfono del cliente, sin API de WhatsApp ni costos.
+  - Ciclo no manda nada solo (HU-04: «sin mensajes automáticos no solicitados»).
+- **Lenguaje:** la fecha es «sugerida», nunca «obligatoria» ni «vence la garantía». El software no afirma que sea un mandato técnico (§5.5).
+
+## 3. Permisos (§3.2)
+
+| Operación | Propietario | Coordinador | Técnico |
+| --- | :---: | :---: | :---: |
+| Ver planes, contactos y el inicio | Sí | Sí | No (ve solo el próximo servicio del equipo en su visita) |
+| Crear o cambiar la fecha, registrar contacto, confirmar, descartar | Sí | Sí | No |
+| Proponer el próximo mantenimiento al finalizar una visita | Sí | Sí | Solo en sus visitas |
+
+## 4. Modelo de datos (propuesta)
+
+```text
+maintenance_plans    (id, tenant_id, equipment_id, due_on date, interval_months?, status,
+                      dismiss_reason?, source_work_order_id?, confirmed_work_order_id?,
+                      note?, version, created_by_membership_id, timestamps)
+maintenance_contacts (id, tenant_id, maintenance_plan_id, channel, outcome, note?,
+                      contacted_by_membership_id, contacted_at)
+```
+
+- **Aislamiento (ADR-004):** `tenant_id` y FK compuestas en todo, más RLS igual que el resto.
+  - En el plan: `(tenant_id, equipment_id)`, `(tenant_id, source_work_order_id)` y `(tenant_id, confirmed_work_order_id)`.
+  - En el contacto: `(tenant_id, maintenance_plan_id)`.
+- **Índice único parcial** de un plan abierto por equipo: `(tenant_id, equipment_id) WHERE status IN ('PENDING','CONTACTED')`.
+- **CHECK:**
+  - intervalo entre 1 y 60 meses;
+  - motivo obligatorio si está descartado;
+  - orden obligatoria si está confirmado.
+- **Permisos de la base:** la API solo tiene `SELECT` e `INSERT` sobre `maintenance_contacts`.
+- **Índice por vencimiento:** `(tenant_id, status, due_on)`, para el listado y el inicio.
+- **Concurrencia:** `version`, como en las órdenes. Dos personas no confirman el mismo plan dos veces.
+- **Por qué no una columna en `equipment`:** el plan tiene estado, contactos y orden resultante propios, y el historial de planes cerrados sirve para las métricas del §1.6 («contactados y convertidos en visitas»).
+
+## 5. Incrementos
+
+1. ✅ **Modelo y dominio** (17/12/2026). Migración `20261217120000_maintenance_plans`, reglas en `maintenance/domain/maintenance-plan.ts` (22 tests unitarios), planes demo y 16 tests de integración nuevos (15 en `maintenance-model.int-spec.ts` y 1 en `demo-seed.int-spec.ts`).
+   - **Orden confirmada:** se guarda en el plan (`confirmed_work_order_id`, única por empresa); la marca «Desde mantenimiento» de la orden sale de esa relación. No hace falta una columna en `work_orders`.
+   - **Que las órdenes de origen y confirmada sean del mismo equipo lo valida la API,** no una FK: una FK con el equipo ataría el plan a los cambios de la orden (equipo por identificar, cambio de sede).
+   - **Fechas aceptadas:** al finalizar una visita, solo futuras; la oficina puede cargar una pasada (hasta un año atrás) y hasta 5 años adelante.
+   - **«Confirmó» y «No quiere»** no se registran como contacto suelto: van con la confirmación o el descarte, en la misma operación.
+   - **Datos demo:** los de la §10 del pedido de diseño, relativos al día en que se corre el seed. El «Confirmó» del Consorcio queda en el momento en que se creó la orden #0008.
+2. **API:**
+   - `GET /maintenance-plans`, con filtros por estado (incluidos «vencidos» y «próximos»), cliente, técnico de la última visita y rango de fechas, más búsqueda;
+   - `POST /maintenance-plans`, que crea o reprograma, para cargar a mano desde el equipo;
+   - `PATCH /maintenance-plans/:id`: fecha, intervalo y nota;
+   - `POST …/:id/contacts`;
+   - `POST …/:id/confirm`, que crea la orden y opcionalmente la agenda;
+   - `POST …/:id/dismiss`;
+   - `GET /equipment/:id/maintenance`;
+   - el mensaje de WhatsApp sugerido;
+   - `nextMaintenance` opcional al finalizar, en `/my-visits` y en `/work-orders`;
+   - `GET /dashboard`, con los conteos y las listas cortas del inicio en un solo pedido;
+   - tests de integración de permisos, aislamiento, concurrencia y la orden creada al confirmar.
+3. **Pedido de diseño** para Claude Design (`docs/design/brief-etapa-4-mantenimiento.md`), en paralelo a los incrementos 1 y 2:
+   - **Mantenimientos:** listado, ficha del plan con contactos, hoja de contacto con WhatsApp, confirmar y descartar;
+   - el **inicio** nuevo;
+   - el **próximo servicio** en la ficha del equipo;
+   - la propuesta al **finalizar**, en la hoja del técnico y en el cierre de la oficina.
+4. **Pantallas**, según el diseño: Mantenimientos en el menú, el inicio, la ficha del equipo y la propuesta al finalizar. Con tests unitarios y prueba a mano en escritorio y celular.
+5. **Cierre del hito** (§16, «usabilidad, estados vacíos, rendimiento y acceso móvil»):
+   - flujo completo en Playwright: finalizar → plan → contacto → confirmar → orden nueva;
+   - revisión axe;
+   - estados vacíos de todas las secciones;
+   - medir los pedidos del inicio y del listado con la demo, y agregar índices donde haga falta;
+   - revisar la navegación en el celular.
+
+## 6. Criterios de aceptación del hito
+
+- Al finalizar una visita, el técnico propone el próximo mantenimiento. El equipo muestra la fecha sugerida, y la intervención histórica no cambia (HU-04).
+- El inicio muestra los mantenimientos vencidos y próximos de la empresa, nunca los de otra (probado cambiando IDs).
+- El coordinador registra un contacto y prepara el WhatsApp; Ciclo no manda nada solo.
+- Al confirmar, se crea una orden nueva vinculada al plan, y el plan deja de aparecer como pendiente. Dos confirmaciones simultáneas crean una sola orden.
+- Un técnico no ve ni administra planes, salvo proponer el próximo en sus visitas.
+
+## 7. Decisiones
+
+Confirmadas el 17/12/2026 tal como se propusieron:
+
+1. **¿Quién propone?** El técnico propone al finalizar y la propuesta queda firme, sin revisión de la oficina, que puede cambiar la fecha después. Alternativa: que quede «a revisar» hasta que la oficina la acepte.
+2. **Intervalos sugeridos:** botones de 3, 6 y 12 meses, más «otra fecha». Sin valores por tipo de equipo, para no presentar un intervalo como criterio técnico (§5.5).
+3. **«Próximo» = vence dentro de 30 días.** Fijo en este hito; configurable por empresa más adelante.
+4. **Una orden por plan confirmado.** Un equipo por orden, como decidimos en el Hito 3. Si el cliente tiene tres splits, son tres planes y tres órdenes. Agrupar varios equipos de la misma sede en una visita queda para después; es la queja más probable en la prueba con empresas.
+5. **Sin recordatorios automáticos** ni avisos por email o push. El inicio es el recordatorio.
+6. **El inicio sin gráficos.** Conteos que llevan a listas filtradas, y las listas cortas de lo que hay que hacer hoy (§7.1: «no diseñar un clon genérico de dashboard»).
+7. **Diseño:** el incremento 4 necesita pantallas de Claude Design. El pedido se escribe en el incremento 3, que puede salir ya mismo.
+
+## 8. Riesgos
+
+| Riesgo | Mitigación |
+| --- | --- |
+| La fecha se lee como una obligación técnica | Textos de «sugerida», sin intervalos por defecto según el equipo, revisión del texto en el pedido de diseño. |
+| Contactos repetidos al mismo cliente | Un plan abierto por equipo, historial de contactos visible y aviso si hubo uno en los últimos 3 días. |
+| Inicio lento al crecer los datos | Un solo pedido, conteos con índices por `(tenant_id, status, fecha)`, medido en el cierre. |
+| Un cliente con muchos equipos recibe varios mensajes | El listado agrupa por cliente y sede, para contactar una vez por todos sus equipos. Agrupar las órdenes queda para después (decisión 4). |

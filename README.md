@@ -2,7 +2,7 @@
 
 SaaS multi-tenant y de marca blanca para pequeñas empresas que instalan, reparan y mantienen equipos (inicialmente climatización).
 
-> Estado: **Hito 3 — Órdenes y técnicos** (en curso). Ver [`docs/plan/hito-3-ordenes-y-tecnicos.md`](docs/plan/hito-3-ordenes-y-tecnicos.md). Hitos cerrados: [1](docs/plan/hito-1-fundaciones.md) y [2](docs/plan/hito-2-clientes-sedes-equipos.md).
+> Estado: **Hito 4 — Próximo mantenimiento y dashboard** (en curso). Ver [`docs/plan/hito-4-mantenimiento-y-dashboard.md`](docs/plan/hito-4-mantenimiento-y-dashboard.md). Hitos cerrados: [1](docs/plan/hito-1-fundaciones.md), [2](docs/plan/hito-2-clientes-sedes-equipos.md) y [3](docs/plan/hito-3-ordenes-y-tecnicos.md).
 > La fuente de verdad del producto es [`CICLO_ESPECIFICACION_MAESTRA.md`](CICLO_ESPECIFICACION_MAESTRA.md).
 
 ## Estructura
@@ -42,7 +42,7 @@ pnpm dev:web                       # http://localhost:4200
 
 Lucía pertenece a las dos empresas con roles distintos: sirve para probar el selector de empresa. La invitación de Martín es un enlace de un solo uso (ADR-006): `pnpm db:seed` lo imprime al final; si se pierde, Bruno genera uno nuevo desde Miembros.
 
-Cada empresa tiene además clientes, sedes y equipos de climatización de ejemplo (ClimaSur: 3 clientes y 6 equipos; Frío Norte: 2 clientes y 5 equipos), incluido un equipo viejo sin marca ni número de serie. Los números de serie demo empiezan con `DEMO-`. También tienen órdenes en todos los estados (ClimaSur: 9; Frío Norte: 2), fechadas a partir del día en que se corre el seed: Diego, técnico de ClimaSur, siempre tiene visitas para hoy.
+Cada empresa tiene además clientes, sedes y equipos de climatización de ejemplo (ClimaSur: 3 clientes y 6 equipos; Frío Norte: 2 clientes y 5 equipos), incluido un equipo viejo sin marca ni número de serie. Los números de serie demo empiezan con `DEMO-`. También tienen órdenes en todos los estados (ClimaSur: 9; Frío Norte: 2), fechadas a partir del día en que se corre el seed: Diego, técnico de ClimaSur, siempre tiene visitas para hoy. Y próximos mantenimientos sugeridos (ClimaSur: 5, uno por estado y vencimiento; Frío Norte: 2), relativos al mismo día.
 
 ### Web
 
