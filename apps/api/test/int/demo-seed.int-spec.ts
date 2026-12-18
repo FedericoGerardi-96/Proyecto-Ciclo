@@ -1,7 +1,9 @@
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { DEMO_COMPANIES, DEMO_PASSWORD, DEMO_PEOPLE, seedDemo } from '../../prisma/demo-seed.js';
+import { dateFromDb } from '../../src/common/local-date.js';
 import { PasswordService } from '../../src/modules/auth/password.service.js';
+import { maintenanceTiming } from '../../src/modules/maintenance/domain/maintenance-plan.js';
 import { cookie, createTestApp, registration, resetDatabase, sessionTokenFrom, type TestApp } from './helpers.js';
 
 /**
@@ -130,6 +132,37 @@ describe('Datos demo (integración con PostgreSQL)', () => {
     // El contador sigue después de la última orden demo.
     const counter = await ctx.admin.tenantCounter.findFirstOrThrow({ where: { tenant: { slug: 'climasur' } } });
     expect(counter.value).toBe(orders.length);
+  });
+
+  it('cada empresa tiene próximos mantenimientos vencidos, próximos, más adelante, confirmados y descartados', async () => {
+    const plans = await ctx.admin.maintenancePlan.findMany({
+      where: { tenant: { slug: 'climasur' } },
+      select: {
+        status: true,
+        dueOn: true,
+        equipmentId: true,
+        sourceWorkOrder: { select: { number: true, equipmentId: true } },
+        confirmedWorkOrder: { select: { number: true, equipmentId: true, serviceType: true } },
+        contacts: { select: { outcome: true, contactedAt: true }, orderBy: { contactedAt: 'asc' } },
+      },
+    });
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Argentina/Buenos_Aires' }).format(new Date());
+    const timings = plans.map((p) => maintenanceTiming({ status: p.status, dueOn: dateFromDb(p.dueOn) }, today)?.timing ?? p.status);
+    expect(timings.sort()).toEqual(['CONFIRMED', 'DISMISSED', 'LATER', 'OVERDUE', 'UPCOMING']);
+
+    // El confirmado creó una orden de mantenimiento nueva para el mismo equipo, después del último contacto.
+    const confirmed = plans.find((p) => p.status === 'CONFIRMED')!;
+    expect(confirmed.confirmedWorkOrder).toMatchObject({ number: 8, equipmentId: confirmed.equipmentId, serviceType: 'PREVENTIVE_MAINTENANCE' });
+    expect(confirmed.contacts.map((c) => c.outcome)).toEqual(['CALL_BACK', 'CONFIRMED']);
+    // El sugerido al finalizar una orden es del mismo equipo.
+    const suggested = plans.find((p) => p.sourceWorkOrder)!;
+    expect(suggested.sourceWorkOrder).toEqual({ number: 1, equipmentId: suggested.equipmentId });
+    // Ningún contacto quedó en el futuro.
+    for (const c of plans.flatMap((p) => p.contacts)) expect(c.contactedAt.getTime()).toBeLessThanOrEqual(Date.now());
+
+    expect(
+      await ctx.admin.maintenancePlan.count({ where: { tenant: { slug: 'frionorte' }, status: 'PENDING' } }),
+    ).toBe(2);
   });
 
   it('es idempotente y no toca datos que no son demo', async () => {

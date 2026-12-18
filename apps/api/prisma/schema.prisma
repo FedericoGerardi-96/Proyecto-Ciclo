@@ -122,6 +122,37 @@ enum WorkOrderEventKind {
   @@map("work_order_event_kind")
 }
 
+/// Qué pasó con el cliente en un próximo mantenimiento (plan del Hito 4, §2).
+/// «Vencido» y «próximo» no son estados: se calculan con la fecha
+/// (`src/modules/maintenance/domain/maintenance-plan.ts`).
+enum MaintenancePlanStatus {
+  PENDING
+  CONTACTED
+  CONFIRMED
+  DISMISSED
+
+  @@map("maintenance_plan_status")
+}
+
+/// Por dónde se contactó al cliente. Ciclo no manda mensajes: lo registra la persona.
+enum MaintenanceContactChannel {
+  WHATSAPP
+  PHONE
+  OTHER
+
+  @@map("maintenance_contact_channel")
+}
+
+/// Qué contestó el cliente.
+enum MaintenanceContactOutcome {
+  NO_ANSWER
+  CALL_BACK
+  CONFIRMED
+  DECLINED
+
+  @@map("maintenance_contact_outcome")
+}
+
 /// Persona que puede iniciar sesión. Un usuario puede pertenecer a varias empresas.
 model User {
   id           String   @id @default(uuid(7)) @db.Uuid
@@ -172,14 +203,16 @@ model Tenant {
   createdAt DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  settings      TenantSettings?
-  memberships   TenantMembership[]
-  customers     Customer[]
-  customerSites CustomerSite[]
-  equipment     Equipment[]
-  workOrders    WorkOrder[]
-  counters      TenantCounter[]
-  invitations   TenantInvitation[]
+  settings            TenantSettings?
+  memberships         TenantMembership[]
+  customers           Customer[]
+  customerSites       CustomerSite[]
+  equipment           Equipment[]
+  workOrders          WorkOrder[]
+  maintenancePlans    MaintenancePlan[]
+  maintenanceContacts MaintenanceContact[]
+  counters            TenantCounter[]
+  invitations         TenantInvitation[]
 
   @@map("tenants")
 }
@@ -239,12 +272,15 @@ model TenantMembership {
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   user   User   @relation(fields: [userId], references: [id], onDelete: Restrict)
 
-  assignedWorkOrders WorkOrder[]              @relation("WorkOrderAssignee")
-  createdWorkOrders  WorkOrder[]              @relation("WorkOrderCreator")
-  workOrderEvents    WorkOrderEvent[]
-  checkedItems       WorkOrderChecklistItem[]
-  sentInvitations    TenantInvitation[]       @relation("InvitationSender")
-  revokedInvitations TenantInvitation[]       @relation("InvitationRevoker")
+  assignedWorkOrders      WorkOrder[]              @relation("WorkOrderAssignee")
+  createdWorkOrders       WorkOrder[]              @relation("WorkOrderCreator")
+  workOrderEvents         WorkOrderEvent[]
+  checkedItems            WorkOrderChecklistItem[]
+  createdMaintenancePlans MaintenancePlan[]        @relation("MaintenancePlanCreator")
+  closedMaintenancePlans  MaintenancePlan[]        @relation("MaintenancePlanCloser")
+  maintenanceContacts     MaintenanceContact[]
+  sentInvitations         TenantInvitation[]       @relation("InvitationSender")
+  revokedInvitations      TenantInvitation[]       @relation("InvitationRevoker")
 
   @@unique([tenantId, userId])
   /// Destino de FK compuestas (p. ej. técnico asignado a una visita del mismo tenant).
@@ -335,7 +371,8 @@ model Equipment {
   tenant Tenant       @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   site   CustomerSite @relation(fields: [tenantId, customerSiteId], references: [tenantId, id], onDelete: Restrict)
 
-  workOrders WorkOrder[]
+  workOrders       WorkOrder[]
+  maintenancePlans MaintenancePlan[]
 
   @@unique([tenantId, id])
   /// Destino de la FK de órdenes: el equipo de una orden es de la misma sede (y empresa).
@@ -379,13 +416,17 @@ model WorkOrder {
   createdAt             DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt             DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  tenant    Tenant                   @relation(fields: [tenantId], references: [id], onDelete: Restrict)
-  site      CustomerSite             @relation(fields: [tenantId, customerSiteId], references: [tenantId, id], onDelete: Restrict)
-  equipment Equipment?               @relation(fields: [tenantId, customerSiteId, equipmentId], references: [tenantId, customerSiteId, id], onDelete: Restrict)
-  assignee  TenantMembership?        @relation("WorkOrderAssignee", fields: [tenantId, assignedMembershipId], references: [tenantId, id], onDelete: Restrict)
-  createdBy TenantMembership         @relation("WorkOrderCreator", fields: [tenantId, createdByMembershipId], references: [tenantId, id], onDelete: Restrict)
-  checklist WorkOrderChecklistItem[]
-  events    WorkOrderEvent[]
+  tenant               Tenant                   @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  site                 CustomerSite             @relation(fields: [tenantId, customerSiteId], references: [tenantId, id], onDelete: Restrict)
+  equipment            Equipment?               @relation(fields: [tenantId, customerSiteId, equipmentId], references: [tenantId, customerSiteId, id], onDelete: Restrict)
+  assignee             TenantMembership?        @relation("WorkOrderAssignee", fields: [tenantId, assignedMembershipId], references: [tenantId, id], onDelete: Restrict)
+  createdBy            TenantMembership         @relation("WorkOrderCreator", fields: [tenantId, createdByMembershipId], references: [tenantId, id], onDelete: Restrict)
+  checklist            WorkOrderChecklistItem[]
+  events               WorkOrderEvent[]
+  /// Planes sugeridos al cerrar esta orden.
+  suggestedMaintenance MaintenancePlan[]        @relation("MaintenancePlanSource")
+  /// Plan de mantenimiento que originó esta orden (al confirmarlo).
+  fromMaintenancePlan  MaintenancePlan?         @relation("MaintenancePlanConfirmed")
 
   @@unique([tenantId, id])
   @@unique([tenantId, number])
@@ -450,4 +491,69 @@ model TenantCounter {
 
   @@id([tenantId, name])
   @@map("tenant_counters")
+}
+
+/// Próximo mantenimiento sugerido para un equipo (especificación §5.5). Separado
+/// de la orden histórica: la orden que lo originó no cambia. Un solo plan abierto
+/// (PENDING o CONTACTED) por equipo: índice único parcial en la migración.
+model MaintenancePlan {
+  id                    String                @id @default(uuid(7)) @db.Uuid
+  tenantId              String                @map("tenant_id") @db.Uuid
+  equipmentId           String                @map("equipment_id") @db.Uuid
+  /// Fecha sugerida, en la zona horaria de la empresa. Una sugerencia, no un mandato técnico.
+  dueOn                 DateTime              @map("due_on") @db.Date
+  /// Cada cuántos meses conviene, como referencia para sugerir la fecha siguiente.
+  intervalMonths        Int?                  @map("interval_months") @db.SmallInt
+  status                MaintenancePlanStatus @default(PENDING)
+  note                  String?               @db.VarChar(500)
+  /// Orden en cuyo cierre se sugirió (nulo = cargado a mano desde el equipo).
+  sourceWorkOrderId     String?               @map("source_work_order_id") @db.Uuid
+  /// Orden nueva creada al confirmar (obligatoria en CONFIRMED).
+  confirmedWorkOrderId  String?               @map("confirmed_work_order_id") @db.Uuid
+  /// Motivo del descarte (obligatorio en DISMISSED).
+  dismissReason         String?               @map("dismiss_reason") @db.VarChar(500)
+  /// Quién y cuándo lo confirmó o descartó.
+  closedAt              DateTime?             @map("closed_at") @db.Timestamptz(6)
+  closedByMembershipId  String?               @map("closed_by_membership_id") @db.Uuid
+  /// Control de concurrencia optimista: cada cambio la incrementa.
+  version               Int                   @default(1)
+  createdByMembershipId String                @map("created_by_membership_id") @db.Uuid
+  createdAt             DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime              @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant             Tenant               @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  equipment          Equipment            @relation(fields: [tenantId, equipmentId], references: [tenantId, id], onDelete: Restrict)
+  sourceWorkOrder    WorkOrder?           @relation("MaintenancePlanSource", fields: [tenantId, sourceWorkOrderId], references: [tenantId, id], onDelete: Restrict)
+  confirmedWorkOrder WorkOrder?           @relation("MaintenancePlanConfirmed", fields: [tenantId, confirmedWorkOrderId], references: [tenantId, id], onDelete: Restrict)
+  closedBy           TenantMembership?    @relation("MaintenancePlanCloser", fields: [tenantId, closedByMembershipId], references: [tenantId, id], onDelete: Restrict)
+  createdBy          TenantMembership     @relation("MaintenancePlanCreator", fields: [tenantId, createdByMembershipId], references: [tenantId, id], onDelete: Restrict)
+  contacts           MaintenanceContact[]
+
+  @@unique([tenantId, id])
+  /// Una orden sale de un solo plan.
+  @@unique([tenantId, confirmedWorkOrderId])
+  @@index([tenantId, status, dueOn])
+  @@index([tenantId, equipmentId])
+  @@map("maintenance_plans")
+}
+
+/// Contacto con el cliente por un plan. Solo se agrega (la API no puede editarlo ni borrarlo).
+model MaintenanceContact {
+  id                      String                    @id @default(uuid(7)) @db.Uuid
+  tenantId                String                    @map("tenant_id") @db.Uuid
+  maintenancePlanId       String                    @map("maintenance_plan_id") @db.Uuid
+  channel                 MaintenanceContactChannel
+  outcome                 MaintenanceContactOutcome
+  note                    String?                   @db.VarChar(500)
+  /// Cuándo fue el contacto (puede ser anterior a la carga: una llamada de ayer).
+  contactedAt             DateTime                  @map("contacted_at") @db.Timestamptz(6)
+  contactedByMembershipId String                    @map("contacted_by_membership_id") @db.Uuid
+  createdAt               DateTime                  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant      Tenant           @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  plan        MaintenancePlan  @relation(fields: [tenantId, maintenancePlanId], references: [tenantId, id], onDelete: Restrict)
+  contactedBy TenantMembership @relation(fields: [tenantId, contactedByMembershipId], references: [tenantId, id], onDelete: Restrict)
+
+  @@index([tenantId, maintenancePlanId, contactedAt])
+  @@map("maintenance_contacts")
 }

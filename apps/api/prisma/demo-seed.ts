@@ -3,19 +3,25 @@ import type {
   CapacityUnit,
   CustomerType,
   EquipmentType,
+  MaintenanceContactChannel,
+  MaintenanceContactOutcome,
+  MaintenancePlanStatus,
   MembershipRole,
   ServiceType,
   WorkOrderPriority,
   WorkOrderStatus,
 } from '../src/generated/prisma/enums.js';
 import { invitationExpiry, newInvitationToken } from '../src/modules/invitations/invitation-token.js';
+import { addMonths } from '../src/modules/maintenance/domain/maintenance-plan.js';
 import { checklistFor } from '../src/modules/work-orders/domain/checklist-templates.js';
 
 /**
  * Datos de demostración (especificación §16). Hito 1: dos empresas
  * independientes, con marca distinta, y personas en cada rol. Hito 2: sus
  * clientes, sedes y equipos de climatización. Hito 3: órdenes en todos los
- * estados, fechadas a partir del día en que se corre el seed.
+ * estados, fechadas a partir del día en que se corre el seed. Hito 4: próximos
+ * mantenimientos en todos los estados (vencidos, próximos, más adelante,
+ * contactados, confirmados y descartados), también relativos a ese día.
  *
  * SIMULACIÓN: empresas, personas, clientes, direcciones, teléfonos y números
  * de serie son ficticios. Los emails usan el
@@ -89,6 +95,44 @@ interface DemoWorkOrder {
   materials?: string;
 }
 
+/** Contacto con el cliente por un plan demo. */
+interface DemoMaintenanceContact {
+  /** Días desde hoy (negativo = pasado) y hora local. */
+  day: number;
+  time: string;
+  channel: MaintenanceContactChannel;
+  outcome: MaintenanceContactOutcome;
+  by: string;
+  note?: string;
+}
+
+/**
+ * Próximo mantenimiento demo (plan del Hito 4). La fecha sugerida es relativa a
+ * hoy (`dueDay`) o, si salió del cierre de una orden, `intervalMonths` después
+ * de la visita de esa orden.
+ */
+interface DemoMaintenancePlan {
+  customer: string;
+  site?: string;
+  /** Número de serie o ubicación del equipo. */
+  equipment: string;
+  dueDay?: number;
+  intervalMonths?: number;
+  status: MaintenancePlanStatus;
+  createdBy: string;
+  /** Días desde hoy en que se cargó (si salió de una orden, al finalizarla). */
+  createdDay?: number;
+  note?: string;
+  /** Número de la orden en cuyo cierre se sugirió. */
+  sourceOrder?: number;
+  /** Número de la orden creada al confirmar. */
+  confirmedOrder?: number;
+  dismissReason?: string;
+  /** Quién lo confirmó (por teléfono, al crear la orden). */
+  confirmedBy?: string;
+  contacts?: DemoMaintenanceContact[];
+}
+
 interface DemoCompany {
   name: string;
   slug: string;
@@ -99,6 +143,7 @@ interface DemoCompany {
   members: DemoMember[];
   customers: DemoCustomer[];
   workOrders: DemoWorkOrder[];
+  maintenancePlans: DemoMaintenancePlan[];
 }
 
 interface DemoPerson {
@@ -338,6 +383,68 @@ export const DEMO_COMPANIES: DemoCompany[] = [
         path: ['DRAFT'],
       },
     ],
+    maintenancePlans: [
+      {
+        customer: 'Panadería La Espiga',
+        site: 'Local',
+        equipment: 'Cámara de frío',
+        dueDay: -17,
+        intervalMonths: 3,
+        status: 'PENDING',
+        createdBy: 'ana@climasur.example',
+        createdDay: -60,
+      },
+      {
+        customer: 'Juan Pérez',
+        equipment: 'DEMO-SUR-0002',
+        dueDay: 5,
+        status: 'CONTACTED',
+        createdBy: 'carlos@climasur.example',
+        createdDay: -40,
+        contacts: [
+          { day: -2, time: '10:15', channel: 'WHATSAPP', outcome: 'NO_ANSWER', by: 'carlos@climasur.example' },
+        ],
+      },
+      {
+        customer: 'Juan Pérez',
+        equipment: 'DEMO-BGH-0001',
+        intervalMonths: 6,
+        status: 'PENDING',
+        createdBy: 'diego@climasur.example',
+        sourceOrder: 1,
+      },
+      {
+        customer: 'Consorcio Rivadavia 4520',
+        equipment: 'DEMO-CAR-0004',
+        dueDay: -16,
+        intervalMonths: 6,
+        status: 'CONFIRMED',
+        createdBy: 'ana@climasur.example',
+        createdDay: -90,
+        confirmedOrder: 8,
+        confirmedBy: 'carlos@climasur.example',
+        contacts: [
+          {
+            day: -15,
+            time: '11:00',
+            channel: 'WHATSAPP',
+            outcome: 'CALL_BACK',
+            by: 'carlos@climasur.example',
+            note: 'El encargado lo consulta con la administración.',
+          },
+        ],
+      },
+      {
+        customer: 'Juan Pérez',
+        equipment: 'Cocina',
+        dueDay: -7,
+        status: 'DISMISSED',
+        createdBy: 'carlos@climasur.example',
+        createdDay: -45,
+        dismissReason: 'Va a cambiar el equipo por un split.',
+        contacts: [{ day: -7, time: '12:30', channel: 'PHONE', outcome: 'DECLINED', by: 'carlos@climasur.example' }],
+      },
+    ],
   },
   {
     name: 'Frío Norte Climatización',
@@ -450,6 +557,26 @@ export const DEMO_COMPANIES: DemoCompany[] = [
         path: ['SCHEDULED'],
       },
     ],
+    maintenancePlans: [
+      {
+        customer: 'Estudio Contable Ferreyra',
+        equipment: 'DEMO-MID-0006',
+        dueDay: -12,
+        intervalMonths: 6,
+        status: 'PENDING',
+        createdBy: 'bruno@frionorte.example',
+        createdDay: -50,
+      },
+      {
+        customer: 'Sofía Herrera',
+        equipment: 'DEMO-SAM-0008',
+        dueDay: 11,
+        status: 'PENDING',
+        createdBy: 'bruno@frionorte.example',
+        sourceOrder: 1,
+        note: 'Revisar el sensor del dormitorio que se ajustó.',
+      },
+    ],
   },
 ];
 
@@ -471,6 +598,8 @@ export async function seedDemo(
     // ON DELETE RESTRICT: se borra de las hojas a la raíz.
     const demoTenant = { tenant: { slug: { in: slugs } } };
     await tx.tenantInvitation.deleteMany({ where: demoTenant });
+    await tx.maintenanceContact.deleteMany({ where: demoTenant });
+    await tx.maintenancePlan.deleteMany({ where: demoTenant });
     await tx.workOrderEvent.deleteMany({ where: { workOrder: demoTenant } });
     await tx.workOrderChecklistItem.deleteMany({ where: { workOrder: demoTenant } });
     await tx.workOrder.deleteMany({ where: demoTenant });
@@ -519,6 +648,7 @@ export async function seedDemo(
         tenant.memberships.map((m) => [[...userIds].find(([, id]) => id === m.userId)![0], m.id]),
       );
       await createWorkOrders(tx, tenant.id, company, memberIds);
+      await createMaintenancePlans(tx, tenant.id, company, memberIds);
 
       const owner = company.members.find((m) => m.role === 'OWNER')!;
       for (const member of company.members.filter((m) => m.invited)) {
@@ -709,6 +839,92 @@ async function createWorkOrders(
   if (company.workOrders.length > 0) {
     await tx.tenantCounter.create({
       data: { tenantId, name: 'work_order_number', value: company.workOrders.length },
+    });
+  }
+}
+
+async function createMaintenancePlans(
+  tx: Tx,
+  tenantId: string,
+  company: DemoCompany,
+  memberIds: Map<string, string>,
+): Promise<void> {
+  const now = new Date();
+  const member = (email: string) => memberIds.get(email) ?? fail(`${email} no es miembro de ${company.slug}`);
+  const order = (number: number) =>
+    tx.workOrder.findUniqueOrThrow({
+      where: { tenantId_number: { tenantId, number } },
+      select: { id: true, scheduledDate: true, completedAt: true, createdAt: true, equipmentId: true },
+    });
+  const at = (day: number, time: string) =>
+    notAfter(localInstant(company.timezone, localDate(company.timezone, day, now), time), minutes(now, -30));
+
+  for (const plan of company.maintenancePlans) {
+    const site = await tx.customerSite.findFirstOrThrow({
+      where: { tenantId, customer: { displayName: plan.customer }, ...(plan.site ? { name: plan.site } : {}) },
+      orderBy: { createdAt: 'asc' },
+      select: { id: true },
+    });
+    const { id: equipmentId } = await tx.equipment.findFirstOrThrow({
+      where: { tenantId, customerSiteId: site.id, OR: [{ serialNumber: plan.equipment }, { location: plan.equipment }] },
+      select: { id: true },
+    });
+    const source = plan.sourceOrder ? await order(plan.sourceOrder) : null;
+    const confirmed = plan.confirmedOrder ? await order(plan.confirmedOrder) : null;
+    for (const linked of [source, confirmed]) {
+      if (linked && linked.equipmentId !== equipmentId) fail(`La orden del plan de ${plan.equipment} es de otro equipo`);
+    }
+
+    // Sugerido al finalizar la orden de origen, o cargado a mano `createdDay` días atrás.
+    const createdAt = source?.completedAt ?? at(plan.createdDay ?? -30, '10:00');
+    const dueOn =
+      plan.dueDay !== undefined
+        ? localDate(company.timezone, plan.dueDay, now)
+        : addMonths(source!.scheduledDate!.toISOString().slice(0, 10), plan.intervalMonths ?? fail('Falta el intervalo'));
+
+    const contacts = (plan.contacts ?? []).map((contact) => ({
+      tenantId,
+      channel: contact.channel,
+      outcome: contact.outcome,
+      note: contact.note ?? null,
+      contactedAt: at(contact.day, contact.time),
+      contactedByMembershipId: member(contact.by),
+    }));
+    // Al confirmar se registra el «Confirmó» en el mismo momento en que se crea la orden.
+    if (confirmed) {
+      contacts.push({
+        tenantId,
+        channel: 'PHONE',
+        outcome: 'CONFIRMED',
+        note: null,
+        contactedAt: confirmed.createdAt,
+        contactedByMembershipId: member(plan.confirmedBy ?? plan.createdBy),
+      });
+    }
+    const closing = plan.status === 'CONFIRMED' || plan.status === 'DISMISSED' ? contacts.at(-1) : undefined;
+    if ((plan.status === 'CONFIRMED' || plan.status === 'DISMISSED') && !closing) fail('Un plan cerrado necesita su contacto');
+
+    const { id: maintenancePlanId } = await tx.maintenancePlan.create({
+      data: {
+        tenantId,
+        equipmentId,
+        dueOn: new Date(`${dueOn}T00:00:00Z`),
+        intervalMonths: plan.intervalMonths ?? null,
+        status: plan.status,
+        note: plan.note ?? null,
+        sourceWorkOrderId: source?.id ?? null,
+        confirmedWorkOrderId: confirmed?.id ?? null,
+        dismissReason: plan.dismissReason ?? null,
+        closedAt: closing?.contactedAt ?? null,
+        closedByMembershipId: closing?.contactedByMembershipId ?? null,
+        version: 1 + contacts.length,
+        createdByMembershipId: member(plan.createdBy),
+        createdAt,
+      },
+      select: { id: true },
+    });
+    await tx.maintenanceContact.createMany({
+      data: contacts.map((contact) => ({ ...contact, maintenancePlanId, createdAt: contact.contactedAt })),
     });
   }
 }
