@@ -65,11 +65,17 @@ describe('Datos demo (integración con PostgreSQL)', () => {
 
     await get('/tenants/current/members', lucia.token!, 'climasur').expect(403);
     const members = await get('/tenants/current/members', lucia.token!, 'frionorte').expect(200);
-    expect(members.body).toHaveLength(3);
+    // Bruno y Lucía; Martín todavía es una invitación pendiente.
+    expect(members.body).toHaveLength(2);
   });
 
-  it('la invitación pendiente no puede iniciar sesión', async () => {
+  it('la invitación pendiente no tiene cuenta y su enlace se puede aceptar', async () => {
     await login('martin@frionorte.example', 401);
+    const [invitation] = await seed();
+    expect(invitation).toMatchObject({ slug: 'frionorte', email: 'martin@frionorte.example' });
+
+    const preview = await request(http).post('/api/v1/invitations/preview').send({ token: invitation!.token }).expect(200);
+    expect(preview.body).toMatchObject({ role: 'TECHNICIAN', invitedBy: 'Bruno Sosa', accountExists: false });
   });
 
   it('cada empresa tiene sus clientes, sedes y equipos, incluido uno con datos incompletos', async () => {
@@ -132,7 +138,7 @@ describe('Datos demo (integración con PostgreSQL)', () => {
     await seed();
 
     expect(await ctx.admin.tenant.count()).toBe(DEMO_COMPANIES.length + 1);
-    expect(await ctx.admin.user.count()).toBe(DEMO_PEOPLE.length + 1);
+    expect(await ctx.admin.user.count()).toBe(DEMO_PEOPLE.filter((p) => !p.invited).length + 1);
     expect(await ctx.admin.tenant.findUnique({ where: { slug: 'real-sa' } })).not.toBeNull();
     await login('ana@climasur.example');
   });

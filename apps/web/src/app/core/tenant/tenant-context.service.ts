@@ -5,7 +5,7 @@ import { API, type CurrentTenant } from '../api/api';
 import { ThemeService } from '../theme/theme.service';
 
 /** Rutas de la API que no operan dentro de una empresa. */
-const GLOBAL_ROUTES = [`${API}/auth/`, `${API}/me`, `${API}/health/`];
+const GLOBAL_ROUTES = [`${API}/auth/`, `${API}/me`, `${API}/health/`, `${API}/invitations/`];
 
 /**
  * Empresa activa: la elegida en la URL (`/:slug`). La API la verifica en cada

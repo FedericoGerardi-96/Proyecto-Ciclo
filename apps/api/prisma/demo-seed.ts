@@ -4,11 +4,11 @@ import type {
   CustomerType,
   EquipmentType,
   MembershipRole,
-  MembershipStatus,
   ServiceType,
   WorkOrderPriority,
   WorkOrderStatus,
 } from '../src/generated/prisma/enums.js';
+import { invitationExpiry, newInvitationToken } from '../src/modules/invitations/invitation-token.js';
 import { checklistFor } from '../src/modules/work-orders/domain/checklist-templates.js';
 
 /**
@@ -26,7 +26,8 @@ export const DEMO_PASSWORD = 'ciclo-demo-2026';
 interface DemoMember {
   email: string;
   role: MembershipRole;
-  status?: MembershipStatus;
+  /** Invitación pendiente (ADR-006): no es miembro todavía y no tiene cuenta. */
+  invited?: boolean;
 }
 
 interface DemoEquipment {
@@ -103,8 +104,15 @@ interface DemoCompany {
 interface DemoPerson {
   email: string;
   displayName: string;
-  /** Sin contraseña: invitación pendiente (no puede iniciar sesión). */
+  /** Solo invitada: no se le crea cuenta. */
   invited?: boolean;
+}
+
+/** Enlace de una invitación demo (el token solo existe en este momento). */
+export interface DemoInvitation {
+  slug: string;
+  email: string;
+  token: string;
 }
 
 export const DEMO_PEOPLE: DemoPerson[] = [
@@ -341,7 +349,7 @@ export const DEMO_COMPANIES: DemoCompany[] = [
     members: [
       { email: 'bruno@frionorte.example', role: 'OWNER' },
       { email: 'lucia@tecnica.example', role: 'COORDINATOR' },
-      { email: 'martin@frionorte.example', role: 'TECHNICIAN', status: 'INVITED' },
+      { email: 'martin@frionorte.example', role: 'TECHNICIAN', invited: true },
     ],
     customers: [
       {
@@ -450,14 +458,19 @@ export const DEMO_COMPANIES: DemoCompany[] = [
  * y personas demo, sin tocar el resto. Corre con el rol dueño de las tablas,
  * como las migraciones (no está sujeto a RLS).
  */
-export async function seedDemo(db: PrismaClient, hashPassword: (password: string) => Promise<string>): Promise<void> {
+export async function seedDemo(
+  db: PrismaClient,
+  hashPassword: (password: string) => Promise<string>,
+): Promise<DemoInvitation[]> {
   const passwordHash = await hashPassword(DEMO_PASSWORD);
   const slugs = DEMO_COMPANIES.map((c) => c.slug);
   const emails = DEMO_PEOPLE.map((p) => p.email);
 
+  const invitations: DemoInvitation[] = [];
   await db.$transaction(async (tx) => {
     // ON DELETE RESTRICT: se borra de las hojas a la raíz.
     const demoTenant = { tenant: { slug: { in: slugs } } };
+    await tx.tenantInvitation.deleteMany({ where: demoTenant });
     await tx.workOrderEvent.deleteMany({ where: { workOrder: demoTenant } });
     await tx.workOrderChecklistItem.deleteMany({ where: { workOrder: demoTenant } });
     await tx.workOrder.deleteMany({ where: demoTenant });
@@ -472,13 +485,9 @@ export async function seedDemo(db: PrismaClient, hashPassword: (password: string
     await tx.user.deleteMany({ where: { email: { in: emails } } });
 
     const userIds = new Map<string, string>();
-    for (const person of DEMO_PEOPLE) {
+    for (const person of DEMO_PEOPLE.filter((p) => !p.invited)) {
       const user = await tx.user.create({
-        data: {
-          email: person.email,
-          displayName: person.displayName,
-          passwordHash: person.invited ? null : passwordHash,
-        },
+        data: { email: person.email, displayName: person.displayName, passwordHash },
         select: { id: true },
       });
       userIds.set(person.email, user.id);
@@ -498,11 +507,9 @@ export async function seedDemo(db: PrismaClient, hashPassword: (password: string
             },
           },
           memberships: {
-            create: company.members.map((member) => ({
-              userId: userIds.get(member.email)!,
-              role: member.role,
-              status: member.status ?? 'ACTIVE',
-            })),
+            create: company.members
+              .filter((member) => !member.invited)
+              .map((member) => ({ userId: userIds.get(member.email)!, role: member.role, status: 'ACTIVE' as const })),
           },
         },
         select: { id: true, memberships: { select: { id: true, userId: true } } },
@@ -512,8 +519,25 @@ export async function seedDemo(db: PrismaClient, hashPassword: (password: string
         tenant.memberships.map((m) => [[...userIds].find(([, id]) => id === m.userId)![0], m.id]),
       );
       await createWorkOrders(tx, tenant.id, company, memberIds);
+
+      const owner = company.members.find((m) => m.role === 'OWNER')!;
+      for (const member of company.members.filter((m) => m.invited)) {
+        const { token, hash } = newInvitationToken();
+        await tx.tenantInvitation.create({
+          data: {
+            tenantId: tenant.id,
+            email: member.email,
+            role: member.role,
+            tokenHash: hash,
+            expiresAt: invitationExpiry(),
+            invitedByMembershipId: memberIds.get(owner.email)!,
+          },
+        });
+        invitations.push({ slug: company.slug, email: member.email, token });
+      }
     }
   });
+  return invitations;
 }
 
 type Tx = Parameters<Parameters<PrismaClient['$transaction']>[0]>[0];

@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsEmail, IsNotEmpty, IsOptional, IsString, Matches, MaxLength, ValidateIf } from 'class-validator';
+import { IsEmail, IsIn, IsNotEmpty, IsOptional, IsString, Matches, MaxLength, ValidateIf } from 'class-validator';
 import { HEX_COLOR_PATTERN } from '../brand-color.js';
 
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
@@ -71,6 +71,13 @@ export class TenantMemberUserResponse {
 export class TenantMemberResponse {
   @ApiProperty({ format: 'uuid' }) id: string;
   @ApiProperty({ enum: ['OWNER', 'COORDINATOR', 'TECHNICIAN'] }) role: 'OWNER' | 'COORDINATOR' | 'TECHNICIAN';
-  @ApiProperty({ enum: ['INVITED', 'ACTIVE', 'DISABLED'] }) status: 'INVITED' | 'ACTIVE' | 'DISABLED';
+  @ApiProperty({ enum: ['ACTIVE', 'DISABLED'] }) status: 'ACTIVE' | 'DISABLED';
   @ApiProperty({ type: TenantMemberUserResponse }) user: TenantMemberUserResponse;
+}
+
+/** Quitar (DISABLED) o devolver (ACTIVE) el acceso de un miembro a la empresa. */
+export class UpdateMemberDto {
+  @ApiProperty({ enum: ['ACTIVE', 'DISABLED'] })
+  @IsIn(['ACTIVE', 'DISABLED'], { message: 'status debe ser ACTIVE o DISABLED' })
+  status: 'ACTIVE' | 'DISABLED';
 }

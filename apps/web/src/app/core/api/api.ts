@@ -38,7 +38,7 @@ export interface CurrentTenant {
   };
 }
 
-export type MembershipStatus = 'INVITED' | 'ACTIVE' | 'DISABLED';
+export type MembershipStatus = 'ACTIVE' | 'DISABLED';
 
 /** Respuesta de `GET /tenants/current/members`. */
 export interface TenantMember {
@@ -46,6 +46,48 @@ export interface TenantMember {
   role: Role;
   status: MembershipStatus;
   user: { id: string; displayName: string; email: string };
+}
+
+/** Roles que se pueden invitar: la propiedad no se transfiere por invitación (ADR-006). */
+export type InvitableRole = 'COORDINATOR' | 'TECHNICIAN';
+
+/** Invitación pendiente: `GET /tenants/current/invitations`. */
+export interface Invitation {
+  id: string;
+  email: string;
+  role: InvitableRole;
+  expiresAt: string;
+  /** Venció sin aceptarse: hace falta un enlace nuevo. */
+  expired: boolean;
+  createdAt: string;
+  invitedBy: { displayName: string };
+}
+
+/** Alta o enlace nuevo. El token se ve una sola vez (la API solo guarda su hash). */
+export interface InvitationLink {
+  invitation: Invitation;
+  token: string;
+}
+
+/** `POST /invitations/preview`. */
+export interface InvitationPreview {
+  tenant: { name: string; slug: string; primaryColor: string; primaryContrastColor: string };
+  email: string;
+  role: InvitableRole;
+  invitedBy: string;
+  expiresAt: string;
+  accountExists: boolean;
+  signedInAsInvitee: boolean;
+}
+
+/** `POST /invitations/accept`: `/me` actualizado y la empresa a la que se sumó. */
+export interface AcceptedInvitation extends Me {
+  slug: string;
+}
+
+/** Enlace que se comparte: el token va en el fragmento, que no viaja a ningún servidor. */
+export function invitationUrl(token: string, origin = globalThis.location?.origin ?? ''): string {
+  return `${origin}/invitacion#${token}`;
 }
 
 /** Body de `PATCH /tenants/current/settings` (campo ausente = sin cambios; null borra). */

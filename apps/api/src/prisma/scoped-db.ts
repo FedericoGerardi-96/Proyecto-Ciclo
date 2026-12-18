@@ -8,6 +8,8 @@ export type Tx = Prisma.TransactionClient;
 export interface DbScope {
   tenantId?: string | undefined;
   userId?: string | undefined;
+  /** SHA-256 (hex) del token de una invitación: deja leer solo esa fila (ADR-006). */
+  invitationTokenHash?: string | undefined;
 }
 
 /**
@@ -17,7 +19,8 @@ export interface DbScope {
  */
 export async function applyScope(tx: Tx, scope: DbScope): Promise<void> {
   await tx.$executeRaw`SELECT set_config('app.tenant_id', ${scope.tenantId ?? ''}, true),
-                              set_config('app.user_id', ${scope.userId ?? ''}, true)`;
+                              set_config('app.user_id', ${scope.userId ?? ''}, true),
+                              set_config('app.invitation_token_hash', ${scope.invitationTokenHash ?? ''}, true)`;
 }
 
 /**

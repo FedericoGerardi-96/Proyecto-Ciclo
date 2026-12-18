@@ -106,8 +106,8 @@ describe('Contexto de empresa y roles (integración con PostgreSQL)', () => {
       expect(strip(malformed.body)).toEqual(strip(foreign.body));
     });
 
-    it.each(['INVITED', 'DISABLED'] as const)('una membresía %s no da acceso', async (status) => {
-      const { email } = await addMember(ctx, { tenantSlug: 'climasur', role: 'COORDINATOR', status });
+    it('una membresía deshabilitada no da acceso', async () => {
+      const { email } = await addMember(ctx, { tenantSlug: 'climasur', role: 'COORDINATOR', status: 'DISABLED' });
       const token = await login(email);
 
       await get('/tenants/current', token, 'climasur').expect(404);

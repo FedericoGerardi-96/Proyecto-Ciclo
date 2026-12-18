@@ -3,8 +3,8 @@ import { authGuard, guestGuard } from './core/auth/auth.guards';
 import { MANAGERS, ROUTE_FOCUS, ROUTE_ROLES } from './features/shell/navigation';
 
 /**
- * `login` y `registro` son slugs reservados en la API, así que nunca chocan
- * con la ruta de una empresa (`/:slug`).
+ * `login`, `registro` e `invitacion` son slugs reservados en la API, así que
+ * nunca chocan con la ruta de una empresa (`/:slug`).
  */
 export const routes: Routes = [
   {
@@ -18,6 +18,12 @@ export const routes: Routes = [
     canActivate: [guestGuard],
     title: 'Registrar mi empresa · Ciclo',
     loadComponent: () => import('./features/access/register.page').then((m) => m.RegisterPage),
+  },
+  {
+    // Pública: sirve con o sin sesión (ADR-006). El token va en el fragmento.
+    path: 'invitacion',
+    title: 'Invitación · Ciclo',
+    loadComponent: () => import('./features/access/invitation.page').then((m) => m.InvitationPage),
   },
   {
     path: '',
