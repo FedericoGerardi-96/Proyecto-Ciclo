@@ -136,6 +136,14 @@ export class VisitResponse extends OmitType(VisitSummaryResponse, [
     description: 'Pasos que puede dar quien hace la visita',
   })
   allowedTransitions: AllowedTransitionResponse[];
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    example: '2027-05-27',
+    description:
+      'Fecha del próximo mantenimiento sugerido del equipo; al finalizar, sugerir otra la reemplaza',
+  })
+  nextMaintenanceDue: string | null;
 }
 
 /** Un equipo de la sede, para identificar el de una visita «por identificar». */

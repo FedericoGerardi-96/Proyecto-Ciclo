@@ -19,6 +19,7 @@ import {
   EQUIPMENT_DETAIL_SELECT,
   EQUIPMENT_SELECT,
   isOverdue,
+  openMaintenance,
   PERSON_SELECT,
   toChecklistItem,
   toEquipmentDetail,
@@ -152,6 +153,9 @@ export async function loadVisit(
       row.status,
       'ASSIGNED_TECHNICIAN',
     ).map((to) => ({ to, requiresReason: requiresReason(row.status, to) })),
+    // Solo la fecha: el técnico no ve contactos ni el estado del plan (plan, §3).
+    nextMaintenanceDue:
+      (await openMaintenance(tx, ctx.tenantId, equipmentId))?.dueOn ?? null,
   };
 }
 

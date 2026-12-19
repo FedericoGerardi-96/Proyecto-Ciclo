@@ -38,6 +38,7 @@ import {
   WorkOrderStatus,
 } from '../../../generated/prisma/enums.js';
 import { CapacityResponse } from '../../equipment/dto/equipment.dto.js';
+import { NextMaintenanceDto } from '../../maintenance/dto/next-maintenance.dto.js';
 import {
   MATERIAL_SEPARATOR,
   MATERIALS_MAX_LINES,
@@ -194,6 +195,16 @@ export class TransitionWorkOrderDto extends VersionedDto {
     description: 'Obligatorio para pausar, pedir aprobación y cancelar',
   })
   reason?: string | null;
+
+  @ApiPropertyOptional({
+    type: NextMaintenanceDto,
+    description:
+      'Solo al finalizar, con el equipo identificado: cuándo conviene volver. Si el equipo ya tenía uno sugerido, lo reemplaza. La fecha tiene que ser futura',
+  })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => NextMaintenanceDto)
+  nextMaintenance?: NextMaintenanceDto;
 }
 
 /** Un paso del checklist; se guarda solo, apenas se toca (plan, §8). */
@@ -274,6 +285,14 @@ export class WorkOrderListQueryDto extends PageQueryDto {
   @IsOptional()
   @IsUUID()
   assigneeId?: string;
+
+  @ApiPropertyOptional({ description: 'true = solo las que no tienen técnico' })
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) =>
+    value === 'true' ? true : value === 'false' ? false : value,
+  )
+  @IsBoolean()
+  unassigned?: boolean;
 
   @ApiPropertyOptional({
     example: '2026-12-17',
@@ -525,6 +544,12 @@ export class AllowedTransitionResponse {
   @ApiProperty() requiresReason: boolean;
 }
 
+/** Un mantenimiento vinculado a la orden. */
+export class WorkOrderMaintenanceLinkResponse {
+  @ApiProperty({ format: 'uuid' }) id: string;
+  @ApiProperty({ example: '2027-05-27' }) dueOn: string;
+}
+
 /** Ficha de la orden para la oficina. */
 export class WorkOrderResponse extends OmitType(WorkOrderSummaryResponse, [
   'site',
@@ -555,6 +580,19 @@ export class WorkOrderResponse extends OmitType(WorkOrderSummaryResponse, [
     description: 'Pasos posibles desde el estado actual para quien consulta',
   })
   allowedTransitions: AllowedTransitionResponse[];
+  @ApiProperty({
+    nullable: true,
+    type: WorkOrderMaintenanceLinkResponse,
+    description: 'Se creó al confirmar este mantenimiento («Desde mantenimiento»)',
+  })
+  fromMaintenancePlan: WorkOrderMaintenanceLinkResponse | null;
+  @ApiProperty({
+    nullable: true,
+    type: WorkOrderMaintenanceLinkResponse,
+    description:
+      'Mantenimiento abierto del equipo: al finalizar, sugerir otra fecha lo reemplaza',
+  })
+  nextMaintenance: WorkOrderMaintenanceLinkResponse | null;
 }
 
 /** Una intervención en el historial de un equipo. */
