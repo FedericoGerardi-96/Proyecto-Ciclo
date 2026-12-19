@@ -1,5 +1,7 @@
 import { ValidationFailedException } from '../../common/http-exception.filter.js';
 import type { Tx } from '../../prisma/scoped-db.js';
+import { nextMaintenanceWithoutEquipment } from '../maintenance/maintenance-errors.js';
+import { proposeMaintenance } from '../maintenance/maintenance-propose.js';
 import type { TenantContext } from '../tenancy/tenant-context.js';
 import {
   formatMaterials,
@@ -35,6 +37,7 @@ import {
   workOrderHasEquipment,
 } from './work-order-errors.js';
 import { findEquipment } from './work-order-references.js';
+import { tenantToday } from './work-orders-query.service.js';
 import { CHECKLIST_ITEM_SELECT, toChecklistItem } from './work-order-select.js';
 
 /**
@@ -45,14 +48,29 @@ import { CHECKLIST_ITEM_SELECT, toChecklistItem } from './work-order-select.js';
  * corresponde.
  */
 
-export function transitionOrder(
+/**
+ * Cambia el estado. Al finalizar puede sugerir el próximo mantenimiento del
+ * equipo, en la misma transacción: o quedan la orden finalizada y el plan, o
+ * ninguno.
+ */
+export async function transitionOrder(
   tx: Tx,
   ctx: TenantContext,
   id: string,
   actor: TransitionActor,
-  { version, to, reason }: TransitionWorkOrderDto,
+  { version, to, reason, nextMaintenance }: TransitionWorkOrderDto,
 ): Promise<void> {
-  return changeWorkOrder(tx, ctx, id, { actor, version }, async (order) => {
+  if (nextMaintenance && to !== 'COMPLETED') {
+    throw new ValidationFailedException({
+      nextMaintenance: ['El próximo mantenimiento se sugiere al finalizar'],
+    });
+  }
+  let equipmentId: string | null = null;
+  await changeWorkOrder(tx, ctx, id, { actor, version }, async (order) => {
+    if (nextMaintenance && !order.equipmentId) {
+      throw nextMaintenanceWithoutEquipment();
+    }
+    equipmentId = order.equipmentId;
     assertTransition(order, order, to, actor, reason);
     const now = new Date();
     // Quitar de la agenda libera el día y a la persona.
@@ -71,6 +89,16 @@ export function transitionOrder(
       ],
     };
   });
+  if (nextMaintenance && equipmentId) {
+    await proposeMaintenance(tx, ctx, await tenantToday(tx, ctx.tenantId), {
+      equipmentId,
+      dueOn: nextMaintenance.dueOn,
+      intervalMonths: nextMaintenance.intervalMonths,
+      sourceWorkOrderId: id,
+      futureOnly: true,
+      field: 'nextMaintenance.dueOn',
+    });
+  }
 }
 
 /**
