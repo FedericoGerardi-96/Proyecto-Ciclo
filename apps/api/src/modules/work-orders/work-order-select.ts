@@ -1,6 +1,7 @@
 import { dateFromDb, timeFromDb } from '../../common/local-date.js';
 import type { Prisma } from '../../generated/prisma/client.js';
 import type { Tx } from '../../prisma/scoped-db.js';
+import { OPEN_PLAN_STATUSES } from '../maintenance/domain/maintenance-plan.js';
 import { parseMaterials } from './domain/materials.js';
 import {
   availableTransitions,
@@ -103,6 +104,8 @@ export const HISTORY_SELECT = {
 const DETAIL_SELECT = {
   ...BASE_SELECT,
   version: true,
+  equipmentId: true,
+  fromMaintenancePlan: { select: { id: true, dueOn: true } },
   resultSummary: true,
   materials: true,
   startedAt: true,
@@ -222,7 +225,15 @@ export async function loadDetail(
     throw workOrderNotFound();
   }
 
-  const { equipment, createdBy, checklist, events, ...order } = row;
+  const {
+    equipment,
+    equipmentId,
+    fromMaintenancePlan,
+    createdBy,
+    checklist,
+    events,
+    ...order
+  } = row;
   const lastStatusEvent = events.findLast((e) => e.kind === 'STATUS_CHANGED');
 
   return {
@@ -243,7 +254,32 @@ export async function loadDetail(
     allowedTransitions: availableTransitions(row.status, scope.actor).map(
       (to) => ({ to, requiresReason: requiresReason(row.status, to) }),
     ),
+    fromMaintenancePlan: fromMaintenancePlan
+      ? {
+          id: fromMaintenancePlan.id,
+          dueOn: dateFromDb(fromMaintenancePlan.dueOn),
+        }
+      : null,
+    nextMaintenance: await openMaintenance(tx, scope.tenantId, equipmentId),
   };
+}
+
+/** El mantenimiento abierto del equipo (a lo sumo uno). */
+export async function openMaintenance(
+  tx: Tx,
+  tenantId: string,
+  equipmentId: string | null,
+): Promise<{ id: string; dueOn: string } | null> {
+  if (!equipmentId) return null;
+  const plan = await tx.maintenancePlan.findFirst({
+    where: {
+      tenantId,
+      equipmentId,
+      status: { in: [...OPEN_PLAN_STATUSES] },
+    },
+    select: { id: true, dueOn: true },
+  });
+  return plan ? { id: plan.id, dueOn: dateFromDb(plan.dueOn) } : null;
 }
 
 export function toEquipmentDetail({

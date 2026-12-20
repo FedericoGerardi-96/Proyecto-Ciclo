@@ -3,7 +3,6 @@ import type { WorkOrderStatus } from '../../generated/prisma/enums.js';
 import { ScopedDb, type Tx } from '../../prisma/scoped-db.js';
 import type { TenantContext } from '../tenancy/tenant-context.js';
 import { checklistFor } from './domain/checklist-templates.js';
-import { nextWorkOrderNumber } from './domain/work-order-number.js';
 import { isFinal, type TransitionActor } from './domain/work-order-status.js';
 import type {
   ChecklistItemResponse,
@@ -17,7 +16,6 @@ import type {
   WorkReportResponse,
 } from './dto/work-orders.dto.js';
 import {
-  addEvents,
   agendaEvents,
   assertTransition,
   changes,
@@ -28,6 +26,7 @@ import {
   scheduleData,
   statusEvent,
 } from './work-order-change.js';
+import { insertWorkOrder } from './work-order-create.js';
 import {
   transitionException,
   workOrderClosed,
@@ -72,31 +71,14 @@ export class WorkOrdersService {
       await findEquipment(tx, tenantId, dto.customerSiteId, dto.equipmentId);
       await findAssignee(tx, tenantId, dto.assigneeId);
 
-      const status: WorkOrderStatus =
-        dto.scheduledDate && dto.assigneeId ? 'SCHEDULED' : 'DRAFT';
-      const { id } = await tx.workOrder.create({
-        data: {
-          tenantId,
-          number: await nextWorkOrderNumber(tx, tenantId),
-          customerSiteId: dto.customerSiteId,
-          equipmentId: dto.equipmentId ?? null,
-          serviceType: dto.serviceType,
-          priority: dto.priority ?? 'NORMAL',
-          description: dto.description,
-          status,
-          ...schedule,
-          createdByMembershipId: ctx.membershipId,
-        },
-        select: { id: true },
+      const id = await insertWorkOrder(tx, ctx, {
+        customerSiteId: dto.customerSiteId,
+        equipmentId: dto.equipmentId ?? null,
+        serviceType: dto.serviceType,
+        priority: dto.priority ?? 'NORMAL',
+        description: dto.description,
+        schedule,
       });
-      await tx.workOrderChecklistItem.createMany({
-        data: checklistFor(dto.serviceType).map((item) => ({
-          tenantId,
-          workOrderId: id,
-          ...item,
-        })),
-      });
-      await addEvents(tx, ctx, id, [{ kind: 'CREATED', toStatus: status }]);
       return this.detail(tx, tenantId, id);
     });
   }

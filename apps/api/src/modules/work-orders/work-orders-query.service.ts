@@ -146,6 +146,10 @@ function listWhere(
     tenantId,
     ...(query.status?.length ? { status: { in: query.status } } : {}),
     ...(query.assigneeId ? { assignedMembershipId: query.assigneeId } : {}),
+    ...(query.unassigned === true ? { assignedMembershipId: null } : {}),
+    ...(query.unassigned === false && !query.assigneeId
+      ? { assignedMembershipId: { not: null } }
+      : {}),
     ...(query.siteId ? { customerSiteId: query.siteId } : {}),
     ...(query.customerId ? { site: { customerId: query.customerId } } : {}),
     ...(query.equipmentId ? { equipmentId: query.equipmentId } : {}),

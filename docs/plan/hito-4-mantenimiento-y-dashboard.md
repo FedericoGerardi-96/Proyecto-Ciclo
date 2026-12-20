@@ -87,19 +87,21 @@ maintenance_contacts (id, tenant_id, maintenance_plan_id, channel, outcome, note
    - **Fechas aceptadas:** al finalizar una visita, solo futuras; la oficina puede cargar una pasada (hasta un año atrás) y hasta 5 años adelante.
    - **«Confirmó» y «No quiere»** no se registran como contacto suelto: van con la confirmación o el descarte, en la misma operación.
    - **Datos demo:** los de la §10 del pedido de diseño, relativos al día en que se corre el seed. El «Confirmó» del Consorcio queda en el momento en que se creó la orden #0008.
-2. **API:**
-   - `GET /maintenance-plans`, con filtros por estado (incluidos «vencidos» y «próximos»), cliente, técnico de la última visita y rango de fechas, más búsqueda;
-   - `POST /maintenance-plans`, que crea o reprograma, para cargar a mano desde el equipo;
+2. ✅ **API** (18/12/2026), ajustada a los diseños de la etapa 4. 21 tests de integración nuevos en `maintenance-api.int-spec.ts`.
+   - `GET /maintenance-plans`: una pestaña (`view`: para contactar, más adelante, confirmados, descartados), agrupada por cliente y sede y paginada por grupo, con los conteos, la búsqueda, el último contacto, los avisos y lo que se puede ofrecer en la misma visita;
+   - `GET /maintenance-plans/sites/:siteId`: los abiertos de una sede, para la hoja de contacto;
+   - `POST /maintenance-plans`: crea, o reemplaza el abierto del equipo y responde la fecha anterior;
    - `PATCH /maintenance-plans/:id`: fecha, intervalo y nota;
-   - `POST …/:id/contacts`;
-   - `POST …/:id/confirm`, que crea la orden y opcionalmente la agenda;
-   - `POST …/:id/dismiss`;
-   - `GET /equipment/:id/maintenance`;
-   - el mensaje de WhatsApp sugerido;
-   - `nextMaintenance` opcional al finalizar, en `/my-visits` y en `/work-orders`;
-   - `GET /dashboard`, con los conteos y las listas cortas del inicio en un solo pedido;
-   - tests de integración de permisos, aislamiento, concurrencia y la orden creada al confirmar.
-3. **Pedido de diseño** para Claude Design (`docs/design/brief-etapa-4-mantenimiento.md`), en paralelo a los incrementos 1 y 2:
+   - `POST /maintenance-plans/contacts`, `/confirm` y `/dismiss`: sobre uno o varios planes de la misma sede, cada uno con su `version`. Confirmar crea una orden por equipo con la misma agenda;
+   - `GET /equipment/:id/maintenance`: el vigente con sus contactos, y los anteriores;
+   - `nextMaintenance` opcional al finalizar, en `/my-visits` y en `/work-orders`, en la misma transacción que el cierre;
+   - la ficha de la orden trae `fromMaintenancePlan` y `nextMaintenance`; la visita del técnico, solo la fecha (`nextMaintenanceDue`);
+   - `GET /dashboard`: los conteos y hasta 5 clientes para contactar. Las listas de órdenes del inicio siguen saliendo de `GET /work-orders`, que suma el filtro `unassigned`.
+   - **Al reemplazar un plan,** queda a nombre de quien sugirió la fecha nueva y conserva su estado y sus contactos.
+   - **«Finalizadas esta semana»** cuenta por la fecha agendada, de lunes a hoy, para que coincida con la lista filtrada a la que lleva.
+   - **Quedó afuera,** porque los diseños no lo usan: filtrar mantenimientos por cliente, técnico o rango de fechas.
+   - **El mensaje de WhatsApp** se arma en la web (incremento 4).
+3. ✅ **Pedido de diseño** para Claude Design (`docs/design/brief-etapa-4-mantenimiento.md`; diseños listos el 18/12/2026), en paralelo a los incrementos 1 y 2:
    - **Mantenimientos:** listado, ficha del plan con contactos, hoja de contacto con WhatsApp, confirmar y descartar;
    - el **inicio** nuevo;
    - el **próximo servicio** en la ficha del equipo;
