@@ -13,7 +13,7 @@ import {
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
-import { API, apiErrorCode } from '../../core/api/api';
+import { API, apiErrorCode, apiFieldErrors } from '../../core/api/api';
 import { Icon } from '../../shared/ui/icon';
 import {
   addressLine1,
@@ -24,6 +24,14 @@ import {
   telHref,
 } from '../business/business';
 import { Loading, LoadError } from '../business/states';
+import { type NextMaintenanceInput, planDate } from '../maintenance/maintenance';
+import {
+  NextVisitField,
+  NO_NEXT_VISIT,
+  nextVisitDate,
+  nextVisitInput,
+  type NextVisitValue,
+} from '../maintenance/maintenance-ui';
 import { FlashService } from '../shell/flash.service';
 import { OrderTags, tenantToday } from '../work-orders/order-ui';
 import {
@@ -79,7 +87,7 @@ class VisitGone extends Error {}
  */
 @Component({
   selector: 'ciclo-visit-work-page',
-  imports: [RouterLink, Icon, Loading, LoadError, OrderTags],
+  imports: [RouterLink, Icon, Loading, LoadError, OrderTags, NextVisitField],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './visit-work.page.html',
   host: {
@@ -92,7 +100,7 @@ export class VisitWorkPage {
   private readonly router = inject(Router);
   private readonly flash = inject(FlashService);
   protected readonly links = visitsBase();
-  private readonly today = tenantToday();
+  protected readonly today = tenantToday();
 
   protected readonly noteMax = NOTE_MAX;
   protected readonly resultMax = RESULT_MAX;
@@ -347,6 +355,15 @@ export class VisitWorkPage {
     }
   });
 
+  /** «¿Cuándo conviene volver?»: solo si se sabe qué equipo es (Hito 4). */
+  protected readonly nextVisit = signal<NextVisitValue>(NO_NEXT_VISIT);
+  protected readonly nextVisitError = signal<string | null>(null);
+  protected readonly canSuggest = computed(() => {
+    const v = this.current();
+    const choice = this.equipmentChoice();
+    return !!v && (!!v.equipment || (!!choice && choice !== 'no'));
+  });
+
   /** Resumen antes de finalizar. */
   protected readonly summary = computed(() => {
     const v = this.current();
@@ -371,6 +388,11 @@ export class VisitWorkPage {
       { k: 'Qué hiciste', v: this.result().trim() },
       { k: 'Materiales', v: materialsText(materialsToSave(this.materials())) },
     ];
+  });
+
+  protected readonly suggestedText = computed(() => {
+    const due = nextVisitDate(this.nextVisit(), this.today());
+    return due ? `Sugerido para el ${planDate(due, this.today())}` : 'Sin sugerir';
   });
 
   protected openSheet(kind: Sheet): void {
@@ -461,6 +483,10 @@ export class VisitWorkPage {
   protected async confirmFinish(): Promise<void> {
     const start = this.current();
     if (!start || this.saving()) return;
+    if (this.canSuggest() && this.nextVisit().choice === 'otra' && !this.nextVisit().date) {
+      this.nextVisitError.set('Elegí la fecha o quitá la sugerencia.');
+      return;
+    }
     this.saving.set(true);
     this.sheetNetwork.set(false);
     this.sheetMessage.set(null);
@@ -477,7 +503,8 @@ export class VisitWorkPage {
         );
         this.visit.value.set(v);
       }
-      const closed = await this.transition(v, 'COMPLETED');
+      const next = this.canSuggest() ? nextVisitInput(this.nextVisit()) : null;
+      const closed = await this.transition(v, 'COMPLETED', undefined, next ?? undefined);
       this.saving.set(false);
       this.sheet.set(null);
       this.outcome.set({
@@ -536,13 +563,19 @@ export class VisitWorkPage {
    * Cambia el estado. Si la oficina tocó la visita mientras tanto (otra
    * versión) y sigue en curso, se reintenta una vez con la versión nueva.
    */
-  private async transition(v: Visit, to: WorkOrderStatus, reason?: string): Promise<Visit> {
+  private async transition(
+    v: Visit,
+    to: WorkOrderStatus,
+    reason?: string,
+    nextMaintenance?: NextMaintenanceInput,
+  ): Promise<Visit> {
     const post = (version: number) =>
       firstValueFrom(
         this.http.post<Visit>(`${API}/my-visits/${v.id}/transitions`, {
           version,
           to,
           ...(reason ? { reason } : {}),
+          ...(nextMaintenance ? { nextMaintenance } : {}),
         }),
       );
     try {
@@ -577,6 +610,12 @@ export class VisitWorkPage {
       await this.refresh();
       this.equipmentChoice.set('');
       this.sheetMessage.set('La oficina ya eligió el equipo. Revisá y volvé a confirmar.');
+      return;
+    }
+    const fields = apiFieldErrors(error);
+    const next = Object.keys(fields).find((k) => k.startsWith('nextMaintenance'));
+    if (next) {
+      this.nextVisitError.set(fields[next]?.[0] ?? 'Revisá la fecha sugerida.');
       return;
     }
     if (code === 'VALIDATION_ERROR' || code === 'VALIDATION_FAILED') {

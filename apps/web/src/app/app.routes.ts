@@ -77,6 +77,13 @@ export const routes: Routes = [
         ],
       },
       {
+        // Próximo mantenimiento (Hito 4): a quién escribirle. La API exige propietario o coordinador.
+        path: 'mantenimientos',
+        title: 'Mantenimientos · Ciclo',
+        data: { [ROUTE_ROLES]: MANAGERS },
+        loadComponent: () => import('./features/maintenance/maintenance.page').then((m) => m.MaintenancePage),
+      },
+      {
         // Visitas asignadas a quien está logueado (Hito 3), cualquier rol. Para el técnico, la lista es su inicio.
         path: 'visitas',
         children: [

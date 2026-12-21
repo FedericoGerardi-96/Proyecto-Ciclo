@@ -1,0 +1,1144 @@
+<div class="flex flex-col gap-1">
+  <h1
+    id="m-titulo"
+    tabindex="-1"
+    class="m-0 text-2xl leading-tight font-bold tracking-[-0.02em] outline-none lg:text-[28px]"
+  >
+    Mantenimientos
+  </h1>
+  <p class="m-0 max-w-[640px] text-[15px] leading-[22px] text-muted">
+    Ciclo te arma el mensaje y abre WhatsApp. Lo mandás vos y después anotás qué te contestó.
+  </p>
+</div>
+
+@if (notice(); as n) {
+  <div
+    role="status"
+    class="flex items-center gap-3 rounded-xl border px-4 py-3"
+    [class]="n.tone === 'ok' ? 'border-success-line bg-success-bg' : 'border-info-line bg-info-bg'"
+  >
+    <ciclo-icon
+      [name]="n.tone === 'ok' ? 'check' : 'info'"
+      class="flex-none"
+      [class]="n.tone === 'ok' ? 'text-success' : 'text-info'"
+    />
+    <span class="flex-1 text-[15px]">{{ n.text }}</span>
+    @if (n.resume; as r) {
+      <button type="button" class="btn btn-secondary focus-ring h-10!" (click)="resume(r)">
+        Anotar qué pasó
+      </button>
+    }
+    <button
+      type="button"
+      class="focus-ring flex size-10 flex-none cursor-pointer items-center justify-center rounded-md border-0 bg-transparent text-muted"
+      aria-label="Cerrar aviso"
+      (click)="notice.set(null)"
+    >
+      <ciclo-icon name="x" [size]="18" />
+    </button>
+  </div>
+}
+
+<div
+  role="tablist"
+  aria-label="Mantenimientos"
+  class="grid grid-cols-2 gap-1 border-b border-line sm:flex sm:gap-1 sm:overflow-x-auto sm:px-1"
+>
+  @for (t of tabs(); track t.id) {
+    <button
+      type="button"
+      role="tab"
+      class="focus-ring flex min-h-12 cursor-pointer items-center justify-center gap-2 border-0 border-b-[3px] bg-transparent px-3 font-[inherit] text-[15px] whitespace-nowrap sm:justify-start"
+      [class]="
+        t.selected
+          ? 'border-primary font-semibold text-primary-ink'
+          : 'border-transparent font-medium text-[#4a525c]'
+      "
+      [attr.aria-selected]="t.selected"
+      (click)="selectView(t.slug)"
+    >
+      {{ t.label }}
+      @if (t.count !== null) {
+        <span
+          class="inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-surface-muted px-1.5 text-[13px] font-semibold text-ink-soft tabular-nums"
+          >{{ t.count }}</span
+        >
+      }
+    </button>
+  }
+</div>
+
+@if (state() !== 'empty' && state() !== 'loading' && state() !== 'error') {
+  <div class="flex flex-col gap-3">
+    <p class="m-0 text-sm text-muted">{{ viewInfo().help }}</p>
+    <div role="search" class="flex flex-col gap-3 sm:flex-row sm:items-end">
+      <div class="flex flex-1 flex-col gap-1.5">
+        <label for="m-q" class="text-sm font-medium"
+          >Buscar por cliente, dirección o teléfono</label
+        >
+        <div class="relative">
+          <ciclo-icon
+            name="search"
+            class="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-muted"
+          />
+          <input
+            id="m-q"
+            class="field pr-12! pl-11!"
+            type="search"
+            autocomplete="off"
+            placeholder="Cliente, dirección o teléfono"
+            [value]="search.text()"
+            (input)="search.input($any($event.target).value)"
+          />
+          @if (search.text()) {
+            <button
+              type="button"
+              class="focus-ring absolute top-0.5 right-0.5 bottom-0.5 flex w-11 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent text-muted"
+              aria-label="Borrar búsqueda"
+              (click)="search.clear()"
+            >
+              <ciclo-icon name="x" [size]="18" />
+            </button>
+          }
+        </div>
+      </div>
+      @if (view() === 'TO_CONTACT') {
+        <div class="flex flex-col gap-1.5 sm:w-[240px]">
+          <label for="m-fv" class="text-sm font-medium">Vencimiento</label>
+          <select
+            id="m-fv"
+            class="field"
+            [value]="timing()"
+            (change)="setTiming($any($event.target).value)"
+          >
+            <option value="">Vencidos y próximos</option>
+            <option value="vencidos">Solo vencidos</option>
+            <option value="proximos">Solo próximos</option>
+          </select>
+        </div>
+      }
+    </div>
+    @if (state() === 'ready') {
+      <span role="status" class="text-sm font-medium text-ink-soft">{{ countText() }}</span>
+    }
+  </div>
+}
+
+@switch (state()) {
+  @case ('loading') {
+    <ciclo-loading text="Cargando mantenimientos…" />
+  }
+  @case ('error') {
+    <ciclo-load-error
+      title="No pudimos cargar los mantenimientos"
+      text="Revisá tu conexión a internet y volvé a intentar. No se perdió nada de lo guardado."
+      (retry)="list.reload()"
+    />
+  }
+  @case ('empty') {
+    <div
+      class="flex flex-col items-center gap-3 rounded-xl border border-line bg-surface px-6 py-10 text-center"
+    >
+      <span
+        aria-hidden="true"
+        class="flex size-16 items-center justify-center rounded-full bg-primary-subtle text-primary-ink"
+        ><ciclo-icon name="repeat" [size]="28" [stroke]="1.75"
+      /></span>
+      <h2 class="m-0 text-lg leading-[26px] font-semibold">
+        Todavía no hay mantenimientos sugeridos
+      </h2>
+      <p class="m-0 max-w-[520px] text-[15px] leading-[22px] text-muted">
+        Se suman de dos maneras: el técnico sugiere cuándo volver al finalizar una visita, o lo
+        cargás vos desde la ficha de un equipo. Cuando se acerque la fecha, aparecen acá para
+        escribirle al cliente.
+      </p>
+      <a [routerLink]="link('equipos')" class="btn btn-secondary focus-ring mt-1"
+        ><ciclo-icon name="ac" [size]="18" />Ir a Equipos</a
+      >
+    </div>
+  }
+  @case ('empty-view') {
+    <div
+      class="flex flex-col items-center gap-3 rounded-xl border border-line bg-surface px-6 py-10 text-center"
+    >
+      <span
+        aria-hidden="true"
+        class="flex size-16 items-center justify-center rounded-full bg-success-bg text-success"
+        ><ciclo-icon name="check" [size]="28" [stroke]="1.75"
+      /></span>
+      <h2 class="m-0 text-lg leading-[26px] font-semibold">{{ emptyView().title }}</h2>
+      <p class="m-0 max-w-[480px] text-[15px] leading-[22px] text-muted">{{ emptyView().text }}</p>
+      @if (emptyView().later) {
+        <button
+          type="button"
+          class="btn btn-secondary focus-ring mt-1"
+          (click)="selectView('adelante')"
+        >
+          Ver más adelante
+        </button>
+      }
+    </div>
+  }
+  @case ('no-results') {
+    <div
+      class="flex flex-col items-center gap-3 rounded-xl border border-line bg-surface px-6 py-10 text-center"
+    >
+      <span
+        aria-hidden="true"
+        class="flex size-16 items-center justify-center rounded-full bg-surface-muted text-ink-soft"
+        ><ciclo-icon name="search" [size]="28" [stroke]="1.75"
+      /></span>
+      <h2 class="m-0 text-lg leading-[26px] font-semibold">No encontramos mantenimientos así</h2>
+      <p class="m-0 max-w-[420px] text-[15px] leading-[22px] text-muted">
+        Probá con otro nombre, dirección o teléfono, o sacá el filtro.
+      </p>
+      <button type="button" class="btn btn-secondary focus-ring mt-1" (click)="clearFilters()">
+        Limpiar búsqueda y filtro
+      </button>
+    </div>
+  }
+  @case ('ready') {
+    <ul class="m-0 flex list-none flex-col gap-4 p-0">
+      @for (x of groups(); track x.id) {
+        <li class="flex flex-col overflow-visible rounded-xl border border-line bg-surface">
+          <div class="flex flex-col gap-3 p-4 sm:flex-row sm:items-start sm:px-5 sm:py-[18px]">
+            <div class="flex min-w-0 flex-1 gap-3">
+              <span
+                aria-hidden="true"
+                class="flex size-10 flex-none items-center justify-center rounded-full bg-surface-muted text-ink-soft"
+                ><ciclo-icon [name]="x.icon"
+              /></span>
+              <div class="flex min-w-0 flex-col gap-0.5">
+                <h2 class="m-0 text-[17px] leading-6 font-semibold">
+                  {{ x.g.customer.displayName }}
+                </h2>
+                <span class="text-sm text-ink-soft">{{ x.site }}</span>
+                <span class="text-sm text-muted"
+                  ><span [class]="x.hasPhone ? 'text-ink-soft' : 'font-medium text-[#9a3412]'">{{
+                    x.phone
+                  }}</span>
+                  · {{ x.last }}</span
+                >
+              </div>
+            </div>
+            @if (open()) {
+              <div class="relative flex gap-2" data-menu>
+                <button
+                  [id]="'c-' + x.id"
+                  type="button"
+                  class="btn btn-primary focus-ring flex-1 sm:flex-none"
+                  [attr.aria-label]="'Contactar a ' + x.g.customer.displayName"
+                  (click)="openSheet('contactar', x.id)"
+                >
+                  <ciclo-icon name="msg" [size]="18" />Contactar
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-secondary focus-ring"
+                  [attr.aria-expanded]="menu() === 'g:' + x.id"
+                  [attr.aria-controls]="'mg-' + x.id"
+                  [attr.aria-label]="'Más acciones para ' + x.g.customer.displayName"
+                  (click)="toggleMenu('g:' + x.id, $event)"
+                >
+                  Más<ciclo-icon name="chevronDown" [size]="18" />
+                </button>
+                @if (menu() === 'g:' + x.id) {
+                  <ul
+                    [id]="'mg-' + x.id"
+                    class="absolute top-full right-0 z-20 m-0 mt-1 flex w-64 list-none flex-col rounded-[10px] border border-line bg-surface p-1 shadow-lg"
+                  >
+                    <li>
+                      <button
+                        type="button"
+                        class="focus-ring flex min-h-11 w-full cursor-pointer items-center gap-2.5 rounded-md border-0 bg-transparent px-3 text-left font-[inherit] text-[15px] text-ink hover:bg-canvas"
+                        (click)="openSheet('registrar', x.id)"
+                      >
+                        <ciclo-icon name="note" [size]="18" />Registrar contacto
+                      </button>
+                    </li>
+                    <li>
+                      <button
+                        type="button"
+                        class="focus-ring flex min-h-11 w-full cursor-pointer items-center gap-2.5 rounded-md border-0 bg-transparent px-3 text-left font-[inherit] text-[15px] text-ink hover:bg-canvas"
+                        (click)="openSheet('confirmar', x.id)"
+                      >
+                        <ciclo-icon name="calCheck" [size]="18" />Confirmar y crear la visita
+                      </button>
+                    </li>
+                  </ul>
+                }
+              </div>
+            }
+          </div>
+
+          @for (w of x.warnings; track w.text) {
+            <p
+              class="m-0 mx-4 mb-3 flex items-start gap-2 rounded-lg bg-warning-bg px-3 py-2 text-sm leading-5 text-warning sm:mx-5"
+            >
+              <ciclo-icon [name]="w.icon" [size]="18" class="mt-px flex-none" />{{ w.text }}
+            </p>
+          }
+
+          <ul class="m-0 flex list-none flex-col border-t border-surface-muted p-0">
+            @for (r of x.rows; track r.p.id) {
+              <li
+                class="relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 border-b border-surface-muted px-4 py-3.5 last:border-b-0 sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1.2fr)_minmax(0,1fr)_auto] sm:px-5"
+              >
+                <div class="col-span-1 flex min-w-0 items-center gap-2.5">
+                  <span aria-hidden="true" class="flex-none text-muted"
+                    ><ciclo-icon name="ac" [size]="18"
+                  /></span>
+                  <div class="flex min-w-0 flex-col">
+                    <span class="truncate font-semibold">{{ r.title }}</span>
+                    <span class="truncate text-sm text-muted">{{ r.place }}</span>
+                  </div>
+                </div>
+                <div
+                  class="col-span-2 row-start-2 flex flex-wrap items-center gap-2 sm:col-span-1 sm:row-start-auto"
+                >
+                  <span class="text-sm text-ink-soft">{{ r.due }}</span>
+                  <ciclo-timing-mark [timing]="r.p.timing" [daysUntil]="r.p.daysUntil" />
+                </div>
+                <div
+                  class="col-span-2 row-start-3 flex flex-wrap items-center gap-2 sm:col-span-1 sm:row-start-auto"
+                >
+                  <ciclo-maintenance-badge [status]="r.p.status" />
+                  @if (r.p.confirmedWorkOrder; as o) {
+                    <a
+                      [routerLink]="link('ordenes', o.id)"
+                      class="focus-ring rounded text-sm font-semibold text-primary-ink"
+                      >{{ r.order }}</a
+                    >
+                  }
+                  @if (r.reason) {
+                    <span class="text-sm text-muted italic">{{ r.reason }}</span>
+                  }
+                </div>
+                @if (r.open) {
+                  <div
+                    class="col-start-2 row-start-1 sm:col-start-auto sm:row-start-auto"
+                    data-menu
+                  >
+                    <button
+                      [id]="'mp-' + r.p.id"
+                      type="button"
+                      class="focus-ring flex size-11 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent text-ink-soft"
+                      [attr.aria-expanded]="menu() === r.menuId"
+                      [attr.aria-label]="r.label"
+                      (click)="toggleMenu(r.menuId, $event)"
+                    >
+                      <ciclo-icon name="dots" [stroke]="2.5" />
+                    </button>
+                    @if (menu() === r.menuId) {
+                      <ul
+                        class="absolute top-12 right-3 z-20 m-0 flex w-52 list-none flex-col rounded-[10px] border border-line bg-surface p-1 shadow-lg"
+                      >
+                        <li>
+                          <button
+                            type="button"
+                            class="focus-ring flex min-h-11 w-full cursor-pointer items-center gap-2.5 rounded-md border-0 bg-transparent px-3 text-left font-[inherit] text-[15px] text-ink hover:bg-canvas"
+                            (click)="openSheet('fecha', x.id, r.p.id)"
+                          >
+                            <ciclo-icon name="calendar" [size]="18" />Cambiar fecha
+                          </button>
+                        </li>
+                        <li>
+                          <button
+                            type="button"
+                            class="focus-ring flex min-h-11 w-full cursor-pointer items-center gap-2.5 rounded-md border-0 bg-transparent px-3 text-left font-[inherit] text-[15px] text-ink hover:bg-canvas"
+                            (click)="openSheet('descartar', x.id, r.p.id)"
+                          >
+                            <ciclo-icon name="archive" [size]="18" />Descartar
+                          </button>
+                        </li>
+                      </ul>
+                    }
+                  </div>
+                }
+              </li>
+            }
+          </ul>
+
+          @if (x.offer) {
+            <p
+              class="m-0 flex items-start gap-2 border-t border-surface-muted bg-canvas px-4 py-3 text-sm leading-5 text-ink-soft sm:px-5"
+            >
+              <ciclo-icon name="plus" [size]="18" class="mt-px flex-none text-muted" /><span
+                ><strong class="font-semibold">También podés ofrecer:</strong> {{ x.offer }}</span
+              >
+            </p>
+          }
+        </li>
+      }
+    </ul>
+
+    @if (paging(); as p) {
+      <nav
+        aria-label="Páginas"
+        class="flex flex-wrap items-center justify-between gap-3 text-sm text-muted"
+      >
+        <span>{{ p.text }}</span>
+        <span class="flex gap-2">
+          @if (p.prev) {
+            <a
+              [routerLink]="[]"
+              [queryParams]="{ pagina: p.prev === '1' ? null : p.prev }"
+              queryParamsHandling="merge"
+              class="btn btn-secondary focus-ring"
+              ><ciclo-icon name="chevronLeft" [size]="18" />Anterior</a
+            >
+          }
+          @if (p.next) {
+            <a
+              [routerLink]="[]"
+              [queryParams]="{ pagina: p.next }"
+              queryParamsHandling="merge"
+              class="btn btn-secondary focus-ring"
+              >Siguiente<ciclo-icon name="chevronRight" [size]="18"
+            /></a>
+          }
+        </span>
+      </nav>
+    }
+  }
+}
+
+<!-- Hoja: contactar, registrar, confirmar, cambiar fecha y descartar -->
+@if (sheet(); as s) {
+  <div class="fixed inset-0 z-50 flex items-end justify-center bg-ink/50 sm:items-center sm:p-6">
+    <div
+      #sheetEl
+      id="hoja"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="hj-t"
+      tabindex="-1"
+      class="flex max-h-[92dvh] w-full max-w-[620px] flex-col gap-4 overflow-y-auto rounded-t-2xl bg-surface px-4 py-5 outline-none sm:rounded-[14px] sm:px-7 sm:py-6"
+      (keydown)="trapFocus($event)"
+    >
+      @if (sheetInfo(); as h) {
+        <div class="flex items-start justify-between gap-3">
+          <div class="flex flex-col gap-1">
+            <h2 id="hj-t" class="m-0 text-[21px] leading-7 font-bold">{{ h.title }}</h2>
+            <span class="text-sm text-muted">{{ h.subtitle }}</span>
+          </div>
+          <button
+            type="button"
+            class="focus-ring flex size-11 flex-none cursor-pointer items-center justify-center rounded-md border-0 bg-transparent text-muted"
+            aria-label="Cerrar"
+            (click)="closeSheet()"
+          >
+            <ciclo-icon name="x" />
+          </button>
+        </div>
+
+        @for (w of h.warnings; track w.text) {
+          <p
+            class="m-0 flex items-start gap-2 rounded-lg bg-warning-bg px-3 py-2 text-sm leading-5 text-warning"
+          >
+            <ciclo-icon [name]="w.icon" [size]="18" class="mt-px flex-none" />{{ w.text }}
+          </p>
+        }
+
+        @if (conflict(); as c) {
+          <div
+            role="alert"
+            class="flex gap-3 rounded-[10px] border border-warning-line bg-warning-bg px-4 py-3"
+          >
+            <ciclo-icon name="warn" class="mt-px flex-none text-warning" />
+            <div class="flex flex-col gap-0.5">
+              <span class="text-[15px] font-semibold text-warning"
+                >Otra persona ya lo resolvió</span
+              >
+              <span class="text-sm leading-5 text-ink-soft">{{ c }}</span>
+            </div>
+          </div>
+          @if (unsaved()) {
+            <div class="flex flex-col gap-2 rounded-lg bg-canvas px-3 py-2.5">
+              <span class="text-[13px] font-semibold text-ink-soft">Tu nota, sin guardar</span>
+              <span class="text-[15px] leading-[22px] whitespace-pre-line">{{ unsaved() }}</span>
+              <button
+                type="button"
+                class="btn btn-secondary focus-ring h-10! w-fit"
+                (click)="copyNote()"
+              >
+                <ciclo-icon name="copy" [size]="18" />{{
+                  copied() ? 'Nota copiada' : 'Copiar mi nota'
+                }}
+              </button>
+            </div>
+          }
+          <div class="flex flex-col gap-2 sm:flex-row">
+            <button type="button" class="btn btn-primary focus-ring" (click)="closeSheet(true)">
+              Cerrar y ver cómo quedó
+            </button>
+          </div>
+        } @else {
+          @switch (s.kind) {
+            @case ('contactar') {
+              @if (s.step === 1) {
+                @if (h.phone) {
+                  <div class="flex items-center gap-3 rounded-[10px] bg-canvas px-3 py-2.5">
+                    <span
+                      aria-hidden="true"
+                      class="flex size-9 flex-none items-center justify-center rounded-full bg-surface text-ink-soft"
+                      ><ciclo-icon name="phone" [size]="18"
+                    /></span>
+                    <div class="flex flex-col">
+                      <span class="text-[13px] text-muted">Le escribís a</span>
+                      <span class="text-[15px] font-semibold">{{ h.person }} · {{ h.phone }}</span>
+                    </div>
+                  </div>
+                } @else {
+                  <div
+                    role="alert"
+                    class="flex gap-3 rounded-[10px] border border-warning-line bg-warning-bg px-4 py-3"
+                  >
+                    <ciclo-icon name="warn" class="mt-px flex-none text-warning" />
+                    <div class="flex flex-col gap-0.5">
+                      <span class="text-[15px] font-semibold text-warning"
+                        >{{ h.person }} no tiene teléfono cargado</span
+                      >
+                      <span class="text-sm leading-5 text-ink-soft"
+                        >Cargalo en la ficha del cliente para escribirle por WhatsApp, o anotá un
+                        contacto que hiciste por otro medio.</span
+                      >
+                    </div>
+                  </div>
+                }
+                <ng-container *ngTemplateOutlet="equipos" />
+                @if (h.phone) {
+                  <div class="flex flex-col gap-1.5">
+                    <div class="flex items-center justify-between gap-2">
+                      <label for="m-msg" class="text-sm font-medium">Mensaje sugerido</label>
+                      @if (message() !== null) {
+                        <button
+                          type="button"
+                          class="focus-ring min-h-10 cursor-pointer rounded border-0 bg-transparent px-1 font-[inherit] text-sm font-medium text-primary-ink underline"
+                          (click)="message.set(null)"
+                        >
+                          Volver al sugerido
+                        </button>
+                      }
+                    </div>
+                    <textarea
+                      id="m-msg"
+                      rows="5"
+                      maxlength="1000"
+                      class="field min-h-[132px]! py-2.5! leading-[22px]"
+                      aria-describedby="m-msg-h"
+                      [value]="text()"
+                      (input)="onMessage($any($event.target).value)"
+                    ></textarea>
+                    <p id="m-msg-h" class="m-0 text-sm text-muted">
+                      Podés cambiarlo antes de mandarlo.
+                    </p>
+                  </div>
+                  @if (error()) {
+                    <p class="m-0 flex items-center gap-2 text-sm font-medium text-danger">
+                      <ciclo-icon name="alert" [size]="18" />{{ error() }}
+                    </p>
+                  }
+                  <div class="flex flex-col gap-2 sm:flex-row">
+                    @if (chosen().length && waUrl(); as url) {
+                      <a
+                        [href]="url"
+                        target="_blank"
+                        rel="noopener"
+                        class="btn btn-primary focus-ring"
+                        (click)="openedWhatsapp()"
+                        ><ciclo-icon name="msg" [size]="18" />Abrir WhatsApp</a
+                      >
+                    } @else {
+                      <button
+                        type="button"
+                        class="btn btn-primary focus-ring"
+                        (click)="needEquipment()"
+                      >
+                        <ciclo-icon name="msg" [size]="18" />Abrir WhatsApp
+                      </button>
+                    }
+                    <button
+                      type="button"
+                      class="btn btn-secondary focus-ring"
+                      (click)="toRegister()"
+                    >
+                      Registrar sin WhatsApp
+                    </button>
+                  </div>
+                  <p class="m-0 flex items-start gap-2 text-sm leading-5 text-muted">
+                    <ciclo-icon name="info" [size]="18" class="mt-px flex-none" />Ciclo no manda
+                    nada solo: abre WhatsApp con el texto listo y lo mandás vos.
+                  </p>
+                } @else {
+                  <div class="flex flex-col gap-2 sm:flex-row">
+                    <a
+                      [routerLink]="link('clientes', h.customerId, 'editar')"
+                      class="btn btn-primary focus-ring"
+                      ><ciclo-icon name="pencil" [size]="18" />Cargar el teléfono</a
+                    >
+                    <button
+                      type="button"
+                      class="btn btn-secondary focus-ring"
+                      (click)="toRegister()"
+                    >
+                      Registrar contacto por otro medio
+                    </button>
+                  </div>
+                }
+              } @else {
+                <div
+                  class="flex flex-col gap-2 rounded-[10px] border border-info-line bg-info-bg px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <span class="flex items-start gap-2 text-sm leading-5 text-ink-soft"
+                    ><ciclo-icon name="info" [size]="18" class="mt-px flex-none text-info" />Abrimos
+                    WhatsApp en otra pestaña con tu mensaje. Cuando lo mandes, contanos qué
+                    pasó.</span
+                  >
+                  <span class="flex flex-none gap-3">
+                    @if (waUrl(); as url) {
+                      <a
+                        [href]="url"
+                        target="_blank"
+                        rel="noopener"
+                        class="focus-ring rounded text-sm font-semibold text-primary-ink"
+                        >Abrir de nuevo</a
+                      >
+                    }
+                    <button
+                      type="button"
+                      class="focus-ring cursor-pointer rounded border-0 bg-transparent p-0 font-[inherit] text-sm font-semibold text-primary-ink underline"
+                      (click)="backToMessage()"
+                    >
+                      Ver el mensaje
+                    </button>
+                  </span>
+                </div>
+                <ng-container *ngTemplateOutlet="respuesta" />
+              }
+            }
+            @case ('registrar') {
+              <fieldset class="m-0 flex flex-col gap-2 border-0 p-0">
+                <legend class="mb-2 p-0 text-sm font-medium">¿Cómo lo contactaste?</legend>
+                <div class="grid grid-cols-3 gap-2">
+                  @for (c of channels; track c.value) {
+                    <label
+                      class="flex min-h-12 cursor-pointer items-center gap-2.5 rounded-[10px] border px-3 text-[15px] font-medium"
+                      [class]="
+                        channel() === c.value
+                          ? 'border-2 border-primary bg-primary-subtle'
+                          : 'border-line-strong bg-surface'
+                      "
+                    >
+                      <input
+                        type="radio"
+                        name="m-canal"
+                        class="size-4 flex-none accent-[var(--brand-ink)]"
+                        [checked]="channel() === c.value"
+                        (change)="channel.set(c.value)"
+                      />{{ c.label }}
+                    </label>
+                  }
+                </div>
+              </fieldset>
+              <div class="flex flex-col gap-1.5 sm:w-[220px]">
+                <label for="m-cf" class="text-sm font-medium">Fecha</label>
+                <input
+                  id="m-cf"
+                  type="date"
+                  class="field"
+                  [max]="today()"
+                  [value]="contactDay()"
+                  (change)="contactDay.set($any($event.target).value)"
+                />
+              </div>
+              <ng-container *ngTemplateOutlet="equipos" />
+              <ng-container *ngTemplateOutlet="respuesta" />
+            }
+            @case ('confirmar') {
+              <div class="flex gap-3 rounded-[10px] bg-canvas px-4 py-3">
+                <ciclo-icon name="clip" class="mt-px flex-none text-ink-soft" />
+                <div class="flex flex-col gap-1">
+                  <span class="text-[15px] font-semibold">{{ confirmSummary().title }}</span>
+                  <ul class="m-0 flex list-disc flex-col gap-0.5 pl-5 text-[15px]">
+                    @for (p of chosen(); track p.id) {
+                      <li>{{ equipmentLabel(p) }}</li>
+                    }
+                  </ul>
+                  <span class="text-sm text-muted">{{ confirmSummary().sub }}</span>
+                </div>
+              </div>
+              <div class="flex flex-col gap-1.5">
+                <label for="m-desc" class="text-sm font-medium"
+                  >Descripción <span class="font-normal text-muted">Obligatorio</span></label
+                >
+                <textarea
+                  id="m-desc"
+                  rows="2"
+                  maxlength="2000"
+                  class="field min-h-[72px]! py-2.5!"
+                  [attr.aria-invalid]="descriptionError() ? true : null"
+                  [attr.aria-describedby]="descriptionError() ? 'm-desc-e' : null"
+                  [value]="description()"
+                  (input)="description.set($any($event.target).value); descriptionError.set(null)"
+                ></textarea>
+                @if (descriptionError()) {
+                  <p id="m-desc-e" class="m-0 text-sm font-medium text-danger">
+                    {{ descriptionError() }}
+                  </p>
+                }
+              </div>
+              <div class="flex flex-col gap-3">
+                <div class="flex flex-col gap-0.5">
+                  <h3 class="m-0 text-base font-semibold">¿Cuándo y quién?</h3>
+                  <p class="m-0 text-sm text-muted">
+                    Opcional. Con fecha y técnico queda agendada; si falta alguno, queda sin
+                    agendar.
+                  </p>
+                </div>
+                <ciclo-schedule-fields
+                  prefix="m-fecha"
+                  [value]="schedule()"
+                  [people]="people.assignable()"
+                  [errors]="scheduleErrs()"
+                  (valueChange)="schedule.set($event); scheduleErrs.set({})"
+                />
+              </div>
+              @if (s.from) {
+                <div class="flex flex-col gap-1.5">
+                  <label for="m-nota2" class="text-sm font-medium"
+                    >Nota del contacto <span class="font-normal text-muted">(opcional)</span></label
+                  >
+                  <textarea
+                    id="m-nota2"
+                    rows="2"
+                    [attr.maxlength]="noteMax"
+                    class="field min-h-[72px]! py-2.5!"
+                    placeholder="Por ejemplo: prefiere a la mañana."
+                    [value]="note()"
+                    (input)="note.set($any($event.target).value)"
+                  ></textarea>
+                </div>
+              }
+              <ng-container
+                *ngTemplateOutlet="
+                  estado;
+                  context: { failed: 'No se creó la visita. Lo que cargaste sigue acá.' }
+                "
+              />
+              <div class="flex flex-col gap-2 sm:flex-row">
+                <button
+                  type="button"
+                  class="btn btn-primary focus-ring"
+                  [attr.aria-busy]="saving()"
+                  (click)="submit()"
+                >
+                  @if (saving()) {
+                    <ciclo-icon name="spinner" [size]="18" class="animate-spin" />
+                  }
+                  {{ cta() }}
+                </button>
+                @if (s.from) {
+                  <button
+                    type="button"
+                    class="btn btn-secondary focus-ring"
+                    (click)="backToAnswer()"
+                  >
+                    Volver
+                  </button>
+                }
+                <button type="button" class="btn btn-secondary focus-ring" (click)="closeSheet()">
+                  Cancelar
+                </button>
+              </div>
+            }
+            @case ('listo') {
+              <div
+                role="status"
+                class="flex flex-col gap-3 rounded-[10px] border border-success-line bg-success-bg px-4 py-3"
+              >
+                <div class="flex items-center gap-2">
+                  <ciclo-icon name="check" class="flex-none text-success" />
+                  <p class="m-0 text-[15px] font-semibold text-success">
+                    {{
+                      created().length === 1
+                        ? 'Se creó la orden y el mantenimiento quedó confirmado.'
+                        : 'Se crearon ' +
+                          created().length +
+                          ' órdenes y los mantenimientos quedaron confirmados.'
+                    }}
+                  </p>
+                </div>
+                <ul class="m-0 flex list-none flex-col gap-2 p-0">
+                  @for (c of createdRows(); track c.o.id) {
+                    <li class="flex flex-col gap-0.5 rounded-lg bg-surface px-3 py-2.5">
+                      <span class="flex flex-wrap items-center gap-2"
+                        ><a
+                          [routerLink]="link('ordenes', c.o.id)"
+                          class="focus-ring rounded font-semibold text-primary-ink"
+                          >{{ orderNumber(c.o.number) }}</a
+                        ><ciclo-status-badge [status]="c.o.status"
+                      /></span>
+                      <span class="text-sm text-ink-soft"
+                        >Mantenimiento preventivo · {{ c.label }}</span
+                      >
+                      <span class="text-sm text-muted">{{ c.when }}</span>
+                    </li>
+                  }
+                </ul>
+                <span class="flex flex-wrap items-center gap-2"
+                  ><ciclo-maintenance-badge status="CONFIRMED" /><span class="text-sm text-ink-soft"
+                    >Ya no aparece en «Para contactar».</span
+                  ></span
+                >
+              </div>
+              <div class="flex flex-col gap-2 sm:flex-row">
+                @if (created()[0]; as first) {
+                  <a [routerLink]="link('ordenes', first.id)" class="btn btn-primary focus-ring"
+                    >Ver la orden</a
+                  >
+                }
+                <button type="button" class="btn btn-secondary focus-ring" (click)="backToList()">
+                  Volver a Mantenimientos
+                </button>
+              </div>
+            }
+            @case ('fecha') {
+              @if (target(); as t) {
+                <p class="m-0 flex flex-wrap items-center gap-2 text-[15px] text-ink-soft">
+                  Ahora: sugerido para el {{ planDateOf(t.dueOn) }}
+                  <ciclo-timing-mark [timing]="t.timing" [daysUntil]="t.daysUntil" />
+                </p>
+              }
+              <fieldset class="m-0 flex flex-col gap-2 border-0 p-0">
+                <legend class="mb-2 p-0 text-sm font-medium">
+                  Nueva fecha <span class="font-normal text-muted">Obligatorio</span>
+                </legend>
+                <div class="grid grid-cols-2 gap-2">
+                  @for (o of newDateOptions(); track o.value) {
+                    <label
+                      class="flex min-h-14 cursor-pointer items-center gap-3 rounded-[10px] border px-3 py-2"
+                      [class]="
+                        newDate() === o.value
+                          ? 'border-2 border-primary bg-primary-subtle'
+                          : 'border-line-strong bg-surface'
+                      "
+                    >
+                      <input
+                        type="radio"
+                        name="m-nf"
+                        class="size-4 flex-none accent-[var(--brand-ink)]"
+                        [checked]="newDate() === o.value"
+                        (change)="newDate.set(o.value); error.set(null)"
+                      />
+                      <span class="flex flex-col">
+                        <span class="text-[15px] font-semibold">{{ o.label }}</span>
+                        <span class="text-[13px] text-muted">{{ o.hint }}</span>
+                      </span>
+                    </label>
+                  }
+                </div>
+              </fieldset>
+              @if (newDate() === 'otra') {
+                <div class="flex flex-col gap-1.5 sm:w-[220px]">
+                  <label for="m-nf-f" class="text-sm font-medium">Fecha sugerida</label>
+                  <input
+                    id="m-nf-f"
+                    type="date"
+                    class="field"
+                    [min]="tomorrow()"
+                    [value]="otherDate()"
+                    (change)="otherDate.set($any($event.target).value); error.set(null)"
+                  />
+                </div>
+              }
+              @if (pickedDate()) {
+                <p
+                  role="status"
+                  class="m-0 flex items-center gap-2 text-sm font-medium text-success"
+                >
+                  <ciclo-icon name="check" [size]="18" />Queda sugerido para el
+                  {{ planDateOf(pickedDate()) }}.
+                </p>
+              }
+              <div class="flex flex-col gap-1.5">
+                <label for="m-nota3" class="text-sm font-medium"
+                  >Nota <span class="font-normal text-muted">(opcional)</span></label
+                >
+                <textarea
+                  id="m-nota3"
+                  rows="2"
+                  [attr.maxlength]="noteMax"
+                  class="field min-h-[72px]! py-2.5!"
+                  placeholder="Por ejemplo: está de vacaciones hasta enero."
+                  [value]="note()"
+                  (input)="note.set($any($event.target).value)"
+                ></textarea>
+              </div>
+              <p class="m-0 flex items-start gap-2 text-sm leading-5 text-muted">
+                <ciclo-icon name="info" [size]="18" class="mt-px flex-none" />Los contactos que ya
+                hiciste quedan como están.
+              </p>
+              <ng-container
+                *ngTemplateOutlet="
+                  estado;
+                  context: { failed: 'No se guardó. Revisá la conexión y probá de nuevo.' }
+                "
+              />
+              <div class="flex flex-col gap-2 sm:flex-row">
+                <button
+                  type="button"
+                  class="btn btn-primary focus-ring"
+                  [attr.aria-busy]="saving()"
+                  (click)="submit()"
+                >
+                  @if (saving()) {
+                    <ciclo-icon name="spinner" [size]="18" class="animate-spin" />
+                  }
+                  {{ cta() }}
+                </button>
+                <button type="button" class="btn btn-secondary focus-ring" (click)="closeSheet()">
+                  Cancelar
+                </button>
+              </div>
+            }
+            @case ('descartar') {
+              <ng-container
+                *ngTemplateOutlet="
+                  motivos;
+                  context: { name: 'm-mot2', legend: '¿Por qué lo descartás?' }
+                "
+              />
+              <p class="m-0 flex items-start gap-2 text-sm leading-5 text-muted">
+                <ciclo-icon name="info" [size]="18" class="mt-px flex-none" />No le avisamos nada al
+                cliente. Si cambia de idea, sugerí una fecha nueva desde la ficha del equipo.
+              </p>
+              <ng-container
+                *ngTemplateOutlet="
+                  estado;
+                  context: { failed: 'No se guardó. Revisá la conexión y probá de nuevo.' }
+                "
+              />
+              <div class="flex flex-col gap-2 sm:flex-row">
+                <button
+                  type="button"
+                  class="btn btn-primary focus-ring"
+                  [attr.aria-busy]="saving()"
+                  (click)="submit()"
+                >
+                  @if (saving()) {
+                    <ciclo-icon name="spinner" [size]="18" class="animate-spin" />
+                  }
+                  {{ cta() }}
+                </button>
+                <button type="button" class="btn btn-secondary focus-ring" (click)="closeSheet()">
+                  Volver
+                </button>
+              </div>
+            }
+          }
+        }
+      } @else if (loadingSheet()) {
+        <div aria-busy="true" class="flex flex-col gap-3">
+          <span role="status" class="sr-only">Cargando…</span>
+          <div aria-hidden="true" class="h-7 w-3/5 animate-pulse rounded bg-surface-muted"></div>
+          <div aria-hidden="true" class="h-24 animate-pulse rounded-lg bg-surface-muted"></div>
+        </div>
+      } @else {
+        <div class="flex items-start justify-between gap-3">
+          <h2 id="hj-t" class="m-0 text-[21px] leading-7 font-bold">No pudimos abrirlo</h2>
+          <button
+            type="button"
+            class="focus-ring flex size-11 flex-none cursor-pointer items-center justify-center rounded-md border-0 bg-transparent text-muted"
+            aria-label="Cerrar"
+            (click)="closeSheet(true)"
+          >
+            <ciclo-icon name="x" />
+          </button>
+        </div>
+        <p class="m-0 text-[15px] leading-[22px] text-ink-soft">
+          Revisá tu conexión a internet y volvé a intentar.
+        </p>
+      }
+    </div>
+  </div>
+}
+
+<!-- Equipos que incluye el contacto -->
+<ng-template #equipos>
+  <fieldset class="m-0 flex flex-col gap-2 border-0 p-0">
+    <legend class="mb-2 p-0 text-sm font-medium">Equipos que incluye</legend>
+    @for (e of equipmentChoices(); track e.p.id) {
+      <label
+        class="flex min-h-14 cursor-pointer items-center gap-3 rounded-[10px] border px-3 py-2"
+        [class]="
+          e.on ? 'border-2 border-primary bg-primary-subtle' : 'border-line-strong bg-surface'
+        "
+      >
+        <input
+          [id]="e.id"
+          type="checkbox"
+          class="size-[18px] flex-none accent-[var(--brand-ink)]"
+          [checked]="e.on"
+          (change)="toggle(e.p.id)"
+        />
+        <span class="flex min-w-0 flex-col gap-1">
+          <span class="flex flex-wrap items-center gap-2"
+            ><span class="text-[15px] font-semibold">{{ e.label }}</span>
+            @if (e.offer) {
+              <span
+                class="inline-flex h-6 items-center rounded bg-surface-muted px-2 text-[13px] font-medium text-ink-soft"
+                >Para ofrecer</span
+              >
+            }
+          </span>
+          <span class="flex flex-wrap items-center gap-2"
+            ><span class="text-sm text-muted">{{ e.due }}</span
+            ><ciclo-timing-mark [timing]="e.p.timing" [daysUntil]="e.p.daysUntil"
+          /></span>
+        </span>
+      </label>
+    }
+  </fieldset>
+</ng-template>
+
+<!-- ¿Qué te contestó? (contactar paso 2 y registrar) -->
+<ng-template #respuesta>
+  <fieldset class="m-0 flex flex-col gap-2 border-0 p-0">
+    <legend class="mb-2 p-0 text-sm font-medium">¿Qué te contestó?</legend>
+    <div class="grid gap-2 sm:grid-cols-2">
+      @for (o of answers; track o.value) {
+        <label
+          class="flex min-h-14 cursor-pointer items-center gap-3 rounded-[10px] border px-3 py-2"
+          [class]="
+            answer() === o.value
+              ? 'border-2 border-primary bg-primary-subtle'
+              : 'border-line-strong bg-surface'
+          "
+        >
+          <input
+            type="radio"
+            name="m-res"
+            class="size-4 flex-none accent-[var(--brand-ink)]"
+            [checked]="answer() === o.value"
+            (change)="answer.set(o.value); error.set(null)"
+          />
+          <span class="flex flex-col">
+            <span class="text-[15px] font-semibold">{{ o.label }}</span>
+            <span class="text-[13px] text-muted">{{ o.help }}</span>
+          </span>
+        </label>
+      }
+    </div>
+  </fieldset>
+  @if (answer() === 'DECLINED') {
+    <ng-container *ngTemplateOutlet="motivos; context: { name: 'm-mot', legend: '¿Por qué?' }" />
+  }
+  <div class="flex flex-col gap-1.5">
+    <label for="m-nota" class="text-sm font-medium"
+      >Nota <span class="font-normal text-muted">(opcional)</span></label
+    >
+    <textarea
+      id="m-nota"
+      rows="2"
+      [attr.maxlength]="noteMax"
+      class="field min-h-[72px]! py-2.5!"
+      aria-describedby="m-nota-n"
+      placeholder="Por ejemplo: prefiere que lo llamen después de las 18."
+      [value]="note()"
+      (input)="note.set($any($event.target).value)"
+    ></textarea>
+    <span id="m-nota-n" class="text-right text-[13px] text-muted tabular-nums"
+      >{{ note().length }} / {{ noteMax }}</span
+    >
+  </div>
+  <ng-container
+    *ngTemplateOutlet="estado; context: { failed: 'No se guardó. Tu nota sigue acá.' }"
+  />
+  @if (sheet()?.kind === 'contactar') {
+    <p class="m-0 flex items-start gap-2 text-sm leading-5 text-muted">
+      <ciclo-icon name="info" [size]="18" class="mt-px flex-none" />Ciclo no sabe si el mensaje se
+      mandó. Si cerrás sin elegir, no se registra nada.
+    </p>
+  }
+  <div class="flex flex-col gap-2 sm:flex-row">
+    <button
+      type="button"
+      class="btn btn-primary focus-ring"
+      [attr.aria-busy]="saving()"
+      (click)="submit()"
+    >
+      @if (saving()) {
+        <ciclo-icon name="spinner" [size]="18" class="animate-spin" />
+      }
+      {{ cta() }}
+    </button>
+    <button type="button" class="btn btn-secondary focus-ring" (click)="closeSheet()">
+      Cerrar sin registrar
+    </button>
+  </div>
+</ng-template>
+
+<!-- Motivos para descartar o «No quiere» -->
+<ng-template #motivos let-name="name" let-legend="legend">
+  <fieldset class="m-0 flex flex-col gap-2 border-0 p-0">
+    <legend class="mb-2 p-0 text-sm font-medium">
+      {{ legend }} <span class="font-normal text-muted">Obligatorio</span>
+    </legend>
+    <div class="grid grid-cols-2 gap-2">
+      @for (r of reasons; track r) {
+        <label
+          class="flex min-h-12 cursor-pointer items-center gap-2.5 rounded-[10px] border px-3 text-[15px] font-medium"
+          [class]="
+            reason() === r
+              ? 'border-2 border-primary bg-primary-subtle'
+              : 'border-line-strong bg-surface'
+          "
+        >
+          <input
+            type="radio"
+            [name]="name"
+            class="size-4 flex-none accent-[var(--brand-ink)]"
+            [checked]="reason() === r"
+            (change)="reason.set(r); error.set(null)"
+          />{{ r }}
+        </label>
+      }
+    </div>
+  </fieldset>
+  <div class="flex flex-col gap-1.5">
+    <label [for]="name + '-t'" class="text-sm font-medium">{{
+      reason() === 'Otro' ? '¿Por qué?' : 'Contá un poco más (opcional)'
+    }}</label>
+    <textarea
+      [id]="name + '-t'"
+      rows="2"
+      [attr.maxlength]="noteMax"
+      class="field min-h-[72px]! py-2.5!"
+      placeholder="Por ejemplo: va a cambiar el equipo por un split."
+      [value]="reasonText()"
+      (input)="reasonText.set($any($event.target).value); error.set(null)"
+    ></textarea>
+  </div>
+</ng-template>
+
+<!-- Error de validación o de conexión -->
+<ng-template #estado let-failed="failed">
+  @if (error()) {
+    <p role="alert" class="m-0 flex items-center gap-2 text-sm font-medium text-danger">
+      <ciclo-icon name="alert" [size]="18" />{{ error() }}
+    </p>
+  }
+  @if (network()) {
+    <div
+      role="alert"
+      class="flex gap-3 rounded-[10px] border border-danger-line bg-danger-bg px-4 py-3"
+    >
+      <ciclo-icon name="wifiOff" class="mt-px flex-none text-danger" />
+      <div class="flex flex-col gap-0.5">
+        <span class="text-[15px] font-semibold text-danger">{{ failed }}</span>
+        <span class="text-sm leading-5 text-ink-soft">Revisá la conexión y probá de nuevo.</span>
+      </div>
+    </div>
+  }
+</ng-template>

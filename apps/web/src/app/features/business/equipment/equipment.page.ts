@@ -20,6 +20,7 @@ import {
 } from '../business';
 import { type Crumb, Crumbs } from '../crumbs';
 import { LoadError, Loading, NotFound } from '../states';
+import { EquipmentMaintenanceCard } from '../../maintenance/equipment-maintenance';
 import { OrderTags, tenantToday } from '../../work-orders/order-ui';
 import {
   type EquipmentHistoryItem,
@@ -32,11 +33,21 @@ import {
 /**
  * Ficha del equipo (diseño Gestión, vista «equipo»): datos de placa (lo que
  * falta se ve como «Sin dato», sin que parezca un error), dónde está y el
- * historial de servicio: sus órdenes, las más nuevas primero (Hito 3).
+ * historial de servicio: sus órdenes, las más nuevas primero (Hito 3). Con
+ * el próximo mantenimiento sugerido (Hito 4).
  */
 @Component({
   selector: 'ciclo-equipment-page',
-  imports: [RouterLink, Icon, Crumbs, Loading, LoadError, NotFound, OrderTags],
+  imports: [
+    RouterLink,
+    Icon,
+    Crumbs,
+    Loading,
+    LoadError,
+    NotFound,
+    OrderTags,
+    EquipmentMaintenanceCard,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './equipment.page.html',
   host: { class: 'flex flex-col gap-5 lg:gap-6' },

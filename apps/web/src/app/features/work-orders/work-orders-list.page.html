@@ -56,6 +56,7 @@
           (change)="setFilter('tecnico', $any($event.target).value)"
         >
           <option value="" [selected]="!assignee()">Todos</option>
+          <option [value]="unassigned" [selected]="assignee() === unassigned">Sin asignar</option>
           @for (p of people.assignable(); track p.id) {
             <option [value]="p.id" [selected]="assignee() === p.id">
               {{ p.name }}{{ p.isMe ? ' (vos)' : '' }}

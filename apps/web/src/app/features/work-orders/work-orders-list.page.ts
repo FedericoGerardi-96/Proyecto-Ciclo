@@ -35,8 +35,18 @@ const DATE_FILTERS = [
   { value: 'hoy', label: 'Hoy' },
   { value: 'manana', label: 'Mañana' },
   { value: '7', label: 'Próximos 7 días' },
+  { value: 'semana', label: 'Esta semana' },
   { value: 'anteriores', label: 'Días anteriores' },
 ] as const;
+
+/** Lunes de la semana de `date` (YYYY-MM-DD), como el inicio. */
+export function weekStart(date: string): string {
+  const day = new Date(`${date}T12:00:00Z`).getUTCDay();
+  return addDays(date, -((day + 6) % 7));
+}
+
+/** `?tecnico=nadie`: órdenes abiertas sin técnico. */
+const UNASSIGNED = 'nadie';
 
 /**
  * Órdenes · lista (diseño Órdenes, vista «lista»): búsqueda por número,
@@ -72,6 +82,7 @@ export class WorkOrdersListPage {
     ...STATUS_ORDER.map((s) => ({ value: s, label: STATUS[s].label })),
   ];
   protected readonly dateOptions = DATE_FILTERS;
+  protected readonly unassigned = UNASSIGNED;
 
   protected readonly status = computed(() => {
     const v = this.estado();
@@ -96,7 +107,8 @@ export class WorkOrdersListPage {
     if (status === 'abiertas') params['status'] = OPEN_STATUSES.join(',');
     else if (status === 'atrasadas') params['overdue'] = true;
     else if (status) params['status'] = status;
-    if (this.assignee()) params['assigneeId'] = this.assignee();
+    if (this.assignee() === UNASSIGNED) params['unassigned'] = true;
+    else if (this.assignee()) params['assigneeId'] = this.assignee();
     const today = this.today();
     switch (this.date()) {
       case 'hoy':
@@ -107,6 +119,9 @@ export class WorkOrdersListPage {
         break;
       case '7':
         Object.assign(params, { dateFrom: today, dateTo: addDays(today, 6) });
+        break;
+      case 'semana':
+        Object.assign(params, { dateFrom: weekStart(today), dateTo: today });
         break;
       case 'anteriores':
         params['dateTo'] = addDays(today, -1);
@@ -175,7 +190,10 @@ export class WorkOrdersListPage {
     const a = this.assignee();
     if (a) {
       const person = this.people.assignable().find((p) => p.id === a);
-      list.push({ key: 'tecnico', label: person?.name ?? 'Técnico' });
+      list.push({
+        key: 'tecnico',
+        label: a === UNASSIGNED ? 'Sin asignar' : (person?.name ?? 'Técnico'),
+      });
     }
     const d = this.date();
     if (d) list.push({ key: 'fecha', label: DATE_FILTERS.find((f) => f.value === d)!.label });

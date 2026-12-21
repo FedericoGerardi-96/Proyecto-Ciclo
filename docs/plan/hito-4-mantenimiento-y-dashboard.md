@@ -106,7 +106,14 @@ maintenance_contacts (id, tenant_id, maintenance_plan_id, channel, outcome, note
    - el **inicio** nuevo;
    - el **próximo servicio** en la ficha del equipo;
    - la propuesta al **finalizar**, en la hoja del técnico y en el cierre de la oficina.
-4. **Pantallas**, según el diseño: Mantenimientos en el menú, el inicio, la ficha del equipo y la propuesta al finalizar. Con tests unitarios y prueba a mano en escritorio y celular.
+4. ✅ **Pantallas** (21/12/2026), según los diseños de la etapa 4. Probadas a mano en escritorio y celular contra la API.
+   - **Mantenimientos** (`features/maintenance/`): va en el menú después de Órdenes y, en el celular, dentro de «Más». Tiene las pestañas, el buscador, el filtro de vencimiento, los grupos por cliente y una hoja para contactar, registrar, confirmar, cambiar la fecha y descartar. La hoja también avisa cuando otra persona resolvió el plan antes.
+   - **El mensaje de WhatsApp** lo arma la web y se abre con `wa.me` en otra pestaña. Ciclo no manda nada solo.
+   - **El inicio** usa `GET /dashboard`: cinco números que llevan a sus listas, «Para contactar» y un cuarto paso en los primeros pasos. La sección «Sin agendar» se reemplaza por el número «Sin asignar».
+   - **La lista de órdenes** suma dos filtros, que son a donde llevan los números: «Sin asignar» (`?tecnico=nadie`) y «Esta semana» (`?fecha=semana`).
+   - **La ficha del equipo** muestra el próximo mantenimiento con sus atajos, deja sugerir uno si no hay y lista los anteriores.
+   - **La orden** muestra la marca «Desde mantenimiento». Al finalizar, tanto la orden como la visita del técnico preguntan cuándo conviene volver.
+   - **Tests:** 26 tests unitarios nuevos en la web (de 126 a 152).
 5. **Cierre del hito** (§16, «usabilidad, estados vacíos, rendimiento y acceso móvil»):
    - flujo completo en Playwright: finalizar → plan → contacto → confirmar → orden nueva;
    - revisión axe;

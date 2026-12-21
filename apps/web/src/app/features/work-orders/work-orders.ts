@@ -127,6 +127,10 @@ export interface WorkOrder extends Omit<WorkOrderSummary, 'site' | 'equipment'> 
   /** Del más viejo al más nuevo. */
   events: WorkOrderEvent[];
   allowedTransitions: { to: WorkOrderStatus; requiresReason: boolean }[];
+  /** El mantenimiento sugerido que la originó (Hito 4). */
+  fromMaintenancePlan: { id: string; dueOn: string } | null;
+  /** El mantenimiento abierto del equipo: al finalizar, una fecha nueva lo reemplaza. */
+  nextMaintenance: { id: string; dueOn: string } | null;
 }
 
 /** Una intervención en el historial de un equipo (`GET /equipment/:id/history`). */

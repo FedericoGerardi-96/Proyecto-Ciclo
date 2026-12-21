@@ -116,6 +116,8 @@ export const order = (over: Partial<WorkOrder> = {}): WorkOrder => ({
     { to: 'IN_PROGRESS', requiresReason: false },
     { to: 'CANCELLED', requiresReason: true },
   ],
+  fromMaintenancePlan: null,
+  nextMaintenance: null,
   ...over,
 });
 

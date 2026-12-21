@@ -77,6 +77,7 @@ export const visit = (over: Partial<Visit> = {}): Visit => {
       capacity: { value: 9000, unit: 'FRIGORIAS_H' },
     },
     equipmentHistory: [],
+    nextMaintenanceDue: null,
     checklist: STEPS,
     resultSummary: null,
     materials: [],

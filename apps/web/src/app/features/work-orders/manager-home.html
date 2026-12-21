@@ -94,10 +94,50 @@
             </p>
           </div>
         </li>
+        <li class="flex gap-4 border-t border-surface-muted py-4">
+          <span
+            aria-hidden="true"
+            class="flex size-8 flex-none items-center justify-center rounded-full bg-primary-subtle text-sm font-bold text-primary-ink"
+            >4</span
+          >
+          <div class="flex flex-col gap-1">
+            <h3 class="m-0 text-base leading-6 font-semibold">Ciclo te recuerda cuándo volver</h3>
+            <p class="m-0 text-[15px] leading-[22px] text-muted">
+              Al finalizar, el técnico sugiere el próximo mantenimiento. Cuando se acerque la fecha,
+              lo vas a ver acá para escribirle al cliente.
+            </p>
+          </div>
+        </li>
       </ol>
     </section>
   }
   @case ('ready') {
+    <ul aria-label="Resumen" class="m-0 grid list-none grid-cols-6 gap-3 p-0 xl:grid-cols-5">
+      @for (t of tiles(); track t.label; let i = $index) {
+        <li class="min-w-0" [class]="i < 3 ? 'col-span-2 xl:col-span-1' : 'col-span-3 xl:col-span-1'">
+          <a
+            [routerLink]="t.link"
+            [queryParams]="t.query"
+            class="focus-ring flex h-full flex-col gap-1 rounded-xl border border-line bg-surface px-3.5 py-3 text-ink no-underline hover:border-line-strong lg:px-[18px] lg:py-4"
+          >
+            <span class="flex items-start justify-between gap-2"
+              ><span
+                class="text-2xl leading-[1.15] font-bold tabular-nums lg:text-[30px]"
+                [class.text-muted]="t.n === 0"
+                >{{ t.n }}</span
+              ><ciclo-icon name="chevronRight" [size]="18" class="text-[#8a939e]"
+            /></span>
+            <span class="text-sm leading-[19px] text-ink-soft">{{ t.label }}</span>
+            @if (t.sub) {
+              <span class="inline-flex items-center gap-1 text-[13px] leading-[18px] font-bold text-[#9a3412]"
+                ><ciclo-icon name="warn" [size]="14" [stroke]="2.25" />{{ t.sub }}</span
+              >
+            }
+          </a>
+        </li>
+      }
+    </ul>
+
     <section aria-labelledby="i-at" class="flex flex-col gap-3">
       <h2 id="i-at" class="m-0 text-lg leading-[26px] font-semibold">Necesitan atención</h2>
       @if (!attention().length) {
@@ -148,7 +188,7 @@
       }
     </section>
 
-    <div class="grid gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:gap-6">
+    <div class="grid items-start gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:gap-6">
       <section
         aria-labelledby="i-hoy"
         class="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4 lg:p-5"
@@ -191,43 +231,66 @@
         }
       </section>
 
-      <section
-        aria-labelledby="i-sin"
-        class="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4 lg:p-5"
-      >
-        <div class="flex items-center justify-between gap-2">
-          <h2 id="i-sin" class="m-0 text-lg leading-[26px] font-semibold">
-            Sin agendar ({{ draftCount() }})
-          </h2>
-          @if (draftCount() > 0) {
+      <section aria-labelledby="i-pc" class="flex min-w-0 flex-col gap-3">
+        <div class="flex min-h-11 items-center justify-between gap-2">
+          <h2 id="i-pc" class="m-0 text-lg leading-[26px] font-semibold">Para contactar</h2>
+          @if (toContact().length) {
             <a
-              [routerLink]="link('ordenes')"
-              [queryParams]="{ estado: 'DRAFT' }"
-              class="focus-ring inline-flex min-h-11 items-center rounded text-[15px] font-semibold text-primary-ink no-underline"
-              >Ver todas</a
-            >
+              [routerLink]="link('mantenimientos')"
+              class="focus-ring inline-flex min-h-11 items-center gap-1.5 rounded text-[15px] font-semibold text-primary-ink no-underline"
+              ><span class="lg:hidden">{{
+                toContact().length > 2 ? 'Ver los ' + toContactTotal() : 'Ver todos'
+              }}</span
+              ><span class="hidden lg:inline">Ver todos</span
+              ><ciclo-icon name="arrowRight" [size]="18"
+            /></a>
           }
         </div>
-        @if (!draftList().length) {
-          <p class="m-0 text-[15px] text-muted">Todas las órdenes tienen fecha y técnico.</p>
-        }
-        @for (x of draftList(); track x.id) {
-          <div class="flex flex-wrap items-center gap-3 border-t border-surface-muted pt-3">
-            <div class="flex min-w-0 flex-1 flex-col">
-              <a
-                [routerLink]="link('ordenes', x.id)"
-                class="focus-ring w-fit rounded font-semibold text-ink"
-                >{{ x.customer }}</a
-              >
-              <span class="text-sm text-muted">{{ x.meta }}</span>
-            </div>
-            <a
-              [routerLink]="link('ordenes', x.id)"
-              [queryParams]="{ accion: 'agendar' }"
-              class="btn btn-secondary focus-ring h-10!"
-              >Agendar</a
-            >
+        @if (!toContact().length) {
+          <div class="flex flex-col gap-1 rounded-xl border border-line bg-surface px-5 py-[18px]">
+            <span class="text-base">Nadie para contactar por ahora.</span>
+            <span class="text-sm text-muted">{{ nextText() }}</span>
           </div>
+        } @else {
+          <ul class="m-0 flex list-none flex-col overflow-hidden rounded-xl border border-line bg-surface p-0">
+            @for (g of toContact(); track g.id; let i = $index) {
+              <li
+                class="flex-col gap-2.5 border-b border-surface-muted px-4 py-4 last:border-b-0 lg:flex lg:px-5"
+                [class]="i < 2 ? 'flex' : 'hidden'"
+              >
+                <div class="flex items-start gap-3">
+                  <ciclo-icon [name]="g.icon" [size]="20" class="mt-0.5 flex-none text-muted" />
+                  <div class="flex min-w-0 flex-1 flex-col">
+                    <span class="text-base leading-6 font-semibold">{{ g.customer }}</span>
+                    <span class="text-sm text-muted">{{ g.site }}</span>
+                  </div>
+                </div>
+                @for (p of g.items; track p.id) {
+                  <div class="flex flex-col gap-1 pl-8">
+                    <span class="text-[15px] leading-[22px]">{{ p.equipment }}</span>
+                    <span class="flex flex-wrap items-center gap-x-2 gap-y-1.5"
+                      ><span class="text-sm text-ink-soft">{{ p.due }}</span
+                      ><ciclo-timing-mark [timing]="p.timing" [daysUntil]="p.daysUntil"
+                    /></span>
+                  </div>
+                }
+                @for (w of g.warnings; track w.text) {
+                  <p class="m-0 hidden gap-2 pl-8 text-sm leading-5 text-ink-soft lg:flex">
+                    <ciclo-icon name="info" [size]="16" class="mt-0.5 flex-none text-muted" />{{
+                      w.text
+                    }}
+                  </p>
+                }
+                <a
+                  [routerLink]="link('mantenimientos')"
+                  [queryParams]="{ sede: g.id, hoja: 'contactar' }"
+                  [attr.aria-label]="'Contactar a ' + g.customer"
+                  class="btn btn-secondary focus-ring ml-8 self-start"
+                  ><ciclo-icon name="msg" [size]="18" />Contactar</a
+                >
+              </li>
+            }
+          </ul>
         }
       </section>
     </div>

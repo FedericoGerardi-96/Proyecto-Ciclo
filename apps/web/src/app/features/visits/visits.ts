@@ -60,6 +60,8 @@ export interface Visit extends Omit<VisitSummary, 'equipment'> {
   equipment:
     (WorkOrderEquipment & { serialNumber: string | null; capacity: Capacity | null }) | null;
   equipmentHistory: PastIntervention[];
+  /** Fecha del mantenimiento abierto del equipo (el técnico ve solo la fecha). */
+  nextMaintenanceDue: string | null;
   checklist: ChecklistItem[];
   resultSummary: string | null;
   materials: MaterialLine[];

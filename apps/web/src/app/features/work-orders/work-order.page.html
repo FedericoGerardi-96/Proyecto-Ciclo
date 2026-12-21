@@ -20,6 +20,14 @@
           <div class="flex flex-wrap items-center gap-2">
             <span class="font-mono text-sm font-medium text-muted">{{ v.number }}</span>
             <ciclo-order-tags [status]="o.status" [overdue]="o.overdue" [priority]="o.priority" />
+            @if (o.fromMaintenancePlan && o.equipment) {
+              <a
+                [routerLink]="link('equipos', o.equipment.id)"
+                class="focus-ring inline-flex h-6 items-center gap-1 rounded bg-surface-muted px-2 text-[13px] leading-none font-semibold whitespace-nowrap text-ink-soft no-underline"
+                aria-label="Creada desde un mantenimiento. Ver el equipo"
+                ><ciclo-icon name="repeat" [size]="13" [stroke]="2.25" />Desde mantenimiento</a
+              >
+            }
           </div>
           <h1 class="m-0 text-2xl leading-tight font-bold tracking-[-0.02em] lg:text-[28px]">
             {{ v.title }}
@@ -478,6 +486,18 @@
       }
       @if (textError(); as e) {
         <p id="e-dg" role="alert" class="m-0 -mt-2 text-sm font-medium text-danger">{{ e }}</p>
+      }
+
+      @if (dialog() === 'finalizar' && o.equipment) {
+        <ciclo-next-visit-field
+          name="sg-o"
+          [today]="today()"
+          [value]="nextVisit()"
+          [replacesDueOn]="o.nextMaintenance?.dueOn ?? null"
+          [error]="nextVisitError()"
+          help="Para que la oficina le escriba al cliente cuando se acerque la fecha. Si no lo sabés, dejalo así."
+          (valueChange)="nextVisit.set($event); nextVisitError.set(null)"
+        />
       }
 
       @if (dialogNetwork()) {

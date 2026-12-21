@@ -112,6 +112,6 @@ describe('WorkOrdersListPage', () => {
     const options = [...t.el().querySelectorAll<HTMLOptionElement>('#filtro-tecnico option')].map(
       (o) => o.textContent!.trim(),
     );
-    expect(options).toEqual(['Todos', 'Diego Ruiz', 'Lucía Benítez', 'Ana Pereyra']);
+    expect(options).toEqual(['Todos', 'Sin asignar', 'Diego Ruiz', 'Lucía Benítez', 'Ana Pereyra']);
   });
 });
