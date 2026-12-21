@@ -103,6 +103,42 @@ describe('MaintenancePage', () => {
     expect(t.el().querySelector('[role="search"]')).toBeNull();
   });
 
+  it('con la pestaña vacía, dice cuál es el próximo y cómo llegar', async () => {
+    await open(
+      '/climasur/mantenimientos',
+      list({
+        counts: { toContact: 0, toContactOverdue: 0, later: 1, confirmed: 0, dismissed: 0 },
+        items: [],
+        total: 0,
+        plansTotal: 0,
+        nextLater: {
+          dueOn: '2027-05-27',
+          customerName: 'Juan Pérez',
+          equipment: bghPlan.equipment,
+        },
+      }),
+    );
+    const text = t.el().textContent!;
+    expect(text).toContain('Ningún mantenimiento vence en los próximos 30 días');
+    expect(text).toContain('El próximo es Split BGH Silent Air de Juan Pérez, el 27 may 2027.');
+
+    button(t.el(), 'Ver más adelante').click();
+    await t.tick();
+    expect(listRequest().request.params.get('view')).toBe('LATER');
+  });
+
+  it('cada pestaña de solo lectura tiene su estado vacío', async () => {
+    const empty = list({ items: [], total: 0, plansTotal: 0 });
+    await open('/climasur/mantenimientos?vista=confirmados', empty);
+    expect(t.el().textContent).toContain('Todavía no hay confirmados');
+
+    await open('/climasur/mantenimientos?vista=descartados', empty);
+    expect(t.el().textContent).toContain('No descartaste ninguno');
+
+    await open('/climasur/mantenimientos?vista=adelante', empty);
+    expect(t.el().textContent).toContain('Nada más adelante');
+  });
+
   it('contacta por WhatsApp y después anota qué contestó', async () => {
     await open();
     button(t.el(), 'Contactar').click();

@@ -34,14 +34,87 @@ test('pantallas de la oficina', async ({ browser }) => {
 
   await page.goto('/climasur/mantenimientos');
   await check(page, 'Mantenimientos');
-  await page.getByRole('button', { name: /^Contactar a / }).first().click();
+  await page
+    .getByRole('button', { name: /^Contactar a / })
+    .first()
+    .click();
   await expect(page.getByRole('dialog')).toBeVisible();
   await check(page, 'Hoja de contacto');
+  const sheet = page.getByRole('dialog');
+  await sheet
+    .getByRole('button', { name: /^Registrar (sin WhatsApp|contacto por otro medio)$/ })
+    .click();
+  await sheet.getByRole('radio', { name: /^No quiere/ }).check();
+  await check(page, 'Hoja de registrar, con motivos');
+  await sheet.getByRole('button', { name: 'Cerrar', exact: true }).click();
+
+  await page
+    .getByRole('button', { name: /^Más acciones para / })
+    .first()
+    .click();
+  await page.getByRole('button', { name: 'Confirmar y crear la visita' }).click();
+  await expect(sheet.getByRole('heading', { name: 'Crear la visita' })).toBeVisible();
+  // Sin descripción no se manda nada: se ve el error.
+  await sheet.getByRole('textbox', { name: /^Descripción/ }).fill('');
+  await sheet.getByRole('button', { name: 'Crear sin agendar' }).click();
+  await expect(sheet.getByText('Contá qué hay que hacer.')).toBeVisible();
+  await check(page, 'Hoja de confirmar, con error');
+  await sheet.getByRole('button', { name: 'Cancelar' }).click();
+
+  await page
+    .getByRole('button', { name: /^Más acciones: / })
+    .first()
+    .click();
+  await page.getByRole('button', { name: 'Cambiar fecha' }).click();
+  await expect(sheet.getByRole('heading', { name: 'Cambiar la fecha sugerida' })).toBeVisible();
+  await sheet.getByRole('button', { name: 'Guardar fecha' }).click();
+  await check(page, 'Hoja de cambiar fecha, con error');
+  await sheet.getByRole('button', { name: 'Cancelar' }).click();
+
+  // Estados vacíos y de solo lectura.
+  await page.goto('/climasur/mantenimientos?vista=descartados');
+  await check(page, 'Mantenimientos · Descartados');
+  await page.goto('/climasur/mantenimientos?q=sin-resultados-zzz');
+  await expect(
+    page.getByRole('heading', { name: 'No encontramos mantenimientos así' }),
+  ).toBeVisible();
+  await check(page, 'Mantenimientos · Sin resultados');
 
   await page.goto('/climasur/equipos');
   await page.locator('main a[href*="/climasur/equipos/0"]').first().click();
   await expect(page.getByRole('heading', { name: 'Próximo mantenimiento' })).toBeVisible();
   await check(page, 'Ficha del equipo');
+
+  await context.close();
+});
+
+test('la oficina en el celular: inicio, «Más» y Mantenimientos', async ({ browser }) => {
+  const { context, page } = await signIn(browser, PEOPLE.owner, PHONE);
+
+  await page.goto('/climasur');
+  await expect(page.getByRole('list', { name: 'Resumen' })).toBeVisible();
+  await check(page, 'Inicio en el celular');
+
+  // La barra de abajo lleva lo de todos los días; Mantenimientos va en «Más».
+  const bar = page.getByRole('navigation', { name: 'Secciones' }).last();
+  await expect(bar.getByRole('link')).toHaveText([
+    'Inicio',
+    'Órdenes',
+    'Clientes',
+    'Equipos',
+    'Más',
+  ]);
+  await bar.getByRole('link', { name: 'Más' }).click();
+  await page.getByRole('link', { name: 'Mantenimientos' }).click();
+  await expect(page.getByRole('heading', { name: 'Mantenimientos', level: 1 })).toBeVisible();
+  await check(page, 'Mantenimientos en el celular');
+
+  await page
+    .getByRole('button', { name: /^Contactar a / })
+    .first()
+    .click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await check(page, 'Hoja de contacto en el celular');
 
   await context.close();
 });

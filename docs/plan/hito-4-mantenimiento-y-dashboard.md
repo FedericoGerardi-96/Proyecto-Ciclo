@@ -1,6 +1,6 @@
 # Hito 4 — Próximo mantenimiento y dashboard: plan
 
-> Estado: **en curso** · Decisiones confirmadas el 17/12/2026 · Anterior: [Hito 3](hito-3-ordenes-y-tecnicos.md)
+> Estado: **cerrado** (21/12/2026) · Decisiones confirmadas el 17/12/2026 · Anterior: [Hito 3](hito-3-ordenes-y-tecnicos.md)
 > Entregable del hito (especificación §16): MVP demostrable con la propuesta de valor central.
 > Historia: HU-04 «Próxima oportunidad» (§17). Flujo: §5.5. Criterio pendiente del §15.3: «puedo crear la próxima fecha sugerida de mantenimiento».
 
@@ -114,14 +114,46 @@ maintenance_contacts (id, tenant_id, maintenance_plan_id, channel, outcome, note
    - **La ficha del equipo** muestra el próximo mantenimiento con sus atajos, deja sugerir uno si no hay y lista los anteriores.
    - **La orden** muestra la marca «Desde mantenimiento». Al finalizar, tanto la orden como la visita del técnico preguntan cuándo conviene volver.
    - **Tests:** 26 tests unitarios nuevos en la web (de 126 a 152).
-5. **Cierre del hito** (§16, «usabilidad, estados vacíos, rendimiento y acceso móvil»):
-   - flujo completo en Playwright: finalizar → plan → contacto → confirmar → orden nueva;
-   - revisión axe;
-   - estados vacíos de todas las secciones;
-   - medir los pedidos del inicio y del listado con la demo, y agregar índices donde haga falta;
-   - revisar la navegación en el celular.
+5. ✅ **Cierre del hito** (21/12/2026), según el §16: usabilidad, estados vacíos, rendimiento y acceso móvil.
+   - **Flujo completo en Playwright** (`e2e/maintenance-flow.spec.ts`), con el roof top del Consorcio Rivadavia:
+     1. La propietaria crea la orden y se la agenda a Diego para hoy.
+     2. Diego la hace desde el celular y, al finalizar, sugiere volver en 10 días.
+     3. La oficina lo ve en «Para contactar», registra que el cliente confirmó y agenda la visita con Diego.
+     4. Se crea una orden nueva con la marca «Desde mantenimiento», y el plan pasa a «Confirmados».
+   - **Accesibilidad:** la revisión axe ahora cubre todo lo nuevo:
+     - Mantenimientos y sus pestañas de solo lectura;
+     - el estado «sin resultados»;
+     - las hojas de contacto, registrar con motivos, confirmar con error y cambiar fecha con error;
+     - la ficha del equipo;
+     - la hoja de finalizar del técnico con la fecha sugerida;
+     - el inicio y Mantenimientos en el celular.
+
+     No quedan fallas. Lo que se corrigió:
+     - los números del inicio tenían un `aria-label` distinto del texto visible y ahora se leen tal cual;
+     - con una hoja modal abierta, axe medía los botones que quedan tapados detrás de ella, que no se pueden tocar. Ahora se revisa solo la hoja (`a11yViolations(page, '[role="dialog"]')`).
+   - **Estados vacíos:** cada sección tiene el suyo, con prueba unitaria (2 nuevas en la web, que llega a 154):
+     - Mantenimientos: sin ninguno sugerido, sin resultados (también con axe) y cada pestaña vacía; en «Para contactar» dice cuál es el próximo y lleva a «Más adelante»;
+     - el inicio: «Nadie para contactar» con el próximo, y el cuarto paso de los primeros pasos;
+     - la ficha del equipo: «Sin mantenimiento sugerido».
+   - **Rendimiento,** medido con la demo y el registro de sentencias de PostgreSQL solo para el rol de la API (después se volvió a dejar como estaba):
+
+     | Pedido | Consultas | Respuesta |
+     | --- | --- | --- |
+     | `GET /dashboard` | 38 | 45-55 ms |
+     | `GET /maintenance-plans` | ~34 | 36-41 ms |
+
+     Las consultas incluyen sesión, empresa y transacción con RLS. Prisma carga las relaciones en lote, así que la cantidad no crece con los clientes de la página. Ninguna sentencia superó 1 ms. Los filtros usan los índices que ya existían (`maintenance_plans (tenant_id, status, due_on)` y `(tenant_id, equipment_id)`, `work_orders (tenant_id, status)` y `(tenant_id, scheduled_date)`), así que no hizo falta agregar índices. Hay que volver a medir con datos de una empresa real.
+   - **Celular:** una prueba nueva entra como propietaria con un teléfono. Comprueba que la barra de abajo es Inicio, Órdenes, Clientes, Equipos y Más, y que Mantenimientos se abre desde «Más» con su hoja.
+   - **Queda para una revisión con personas:** lector de pantalla real y zoom al 200 %, igual que en el Hito 3.
 
 ## 6. Criterios de aceptación del hito
+
+Cumplidos. Cada uno tiene prueba: el flujo de Playwright y los tests de integración de `maintenance-api.int-spec.ts` y `maintenance-model.int-spec.ts`:
+
+- el técnico finaliza y deja sugerido el próximo;
+- otra empresa no ve ni toca los planes;
+- dos confirmaciones simultáneas crean una sola orden;
+- el técnico no accede a mantenimientos ni al inicio.
 
 - Al finalizar una visita, el técnico propone el próximo mantenimiento. El equipo muestra la fecha sugerida, y la intervención histórica no cambia (HU-04).
 - El inicio muestra los mantenimientos vencidos y próximos de la empresa, nunca los de otra (probado cambiando IDs).

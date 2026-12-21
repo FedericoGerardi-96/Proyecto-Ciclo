@@ -36,10 +36,17 @@ export async function signIn(
  * objetivos táctiles de WCAG 2.2) de lo que
  * está en pantalla. Devuelve las fallas en texto para que el error sea legible.
  */
-export async function a11yViolations(page: Page): Promise<string[]> {
-  const result = await new AxeBuilder({ page })
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
-    .analyze();
+export async function a11yViolations(page: Page, include?: string): Promise<string[]> {
+  let builder = new AxeBuilder({ page }).withTags([
+    'wcag2a',
+    'wcag2aa',
+    'wcag21a',
+    'wcag21aa',
+    'wcag22aa',
+  ]);
+  // Con una hoja modal abierta, lo de atrás no se puede tocar: se revisa solo la hoja.
+  if (include) builder = builder.include(include);
+  const result = await builder.analyze();
   return result.violations.map(
     (v) =>
       `${v.id} (${v.impact}): ${v.help} → ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`,
