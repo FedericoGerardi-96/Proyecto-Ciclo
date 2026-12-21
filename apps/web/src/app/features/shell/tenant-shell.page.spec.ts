@@ -83,7 +83,15 @@ describe('TenantShellPage', () => {
     const el = await enterAs('COORDINATOR', '/climasur');
     const [desktop, mobile] = [...el.querySelectorAll('nav[aria-label="Secciones"]')];
     const labels = (nav: Element | undefined) => [...nav!.querySelectorAll('a')].map((a) => a.textContent!.trim());
-    expect(labels(desktop)).toEqual(['Inicio', 'Órdenes', 'Clientes', 'Equipos', 'Mis visitas', 'Miembros']);
+    expect(labels(desktop)).toEqual([
+      'Inicio',
+      'Órdenes',
+      'Mantenimientos',
+      'Clientes',
+      'Equipos',
+      'Mis visitas',
+      'Miembros',
+    ]);
     // En celular, Mis visitas y Miembros van dentro de «Más».
     expect(labels(mobile)).toEqual(['Inicio', 'Órdenes', 'Clientes', 'Equipos', 'Más']);
   });

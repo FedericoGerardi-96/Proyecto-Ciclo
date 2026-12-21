@@ -142,6 +142,11 @@ describe('VisitWorkPage', () => {
     await t.settle();
     expect(sheet()!.textContent).toContain('Revisá y finalizá');
     expect(sheet()!.textContent).toContain('queda sin hacer 1 opcional');
+    expect(sheet()!.textContent).toContain('Próximo mantenimientoSin sugerir');
+
+    choose(sheet()!, '6 meses');
+    await t.settle();
+    expect(sheet()!.textContent).toContain('Próximo mantenimientoSugerido para el 13 jun 2027');
 
     button(sheet()!, 'Finalizar visita').click();
     await t.tick();
@@ -154,7 +159,11 @@ describe('VisitWorkPage', () => {
     link.flush(working({ version: 5, checklist: done }));
     await t.tick();
     const close = t.http.expectOne(`${URL}/transitions`);
-    expect(close.request.body).toEqual({ version: 5, to: 'COMPLETED' });
+    expect(close.request.body).toEqual({
+      version: 5,
+      to: 'COMPLETED',
+      nextMaintenance: { intervalMonths: 6 },
+    });
     close.flush(working({ status: 'COMPLETED', version: 6 }));
     await t.tick();
     t.http.expectOne('/api/v1/my-visits').flush({

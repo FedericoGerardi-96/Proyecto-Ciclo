@@ -32,6 +32,17 @@ test('pantallas de la oficina', async ({ browser }) => {
   await page.locator('main a[href*="/climasur/ordenes/0"]').first().click();
   await check(page, 'Ficha de la orden');
 
+  await page.goto('/climasur/mantenimientos');
+  await check(page, 'Mantenimientos');
+  await page.getByRole('button', { name: /^Contactar a / }).first().click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await check(page, 'Hoja de contacto');
+
+  await page.goto('/climasur/equipos');
+  await page.locator('main a[href*="/climasur/equipos/0"]').first().click();
+  await expect(page.getByRole('heading', { name: 'Próximo mantenimiento' })).toBeVisible();
+  await check(page, 'Ficha del equipo');
+
   await context.close();
 });
 

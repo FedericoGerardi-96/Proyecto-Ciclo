@@ -26,6 +26,14 @@ import {
 } from '../business/business';
 import { type Crumb, Crumbs } from '../business/crumbs';
 import { LoadError, Loading, NotFound } from '../business/states';
+import { type NextMaintenanceInput, planDate } from '../maintenance/maintenance';
+import {
+  NextVisitField,
+  NO_NEXT_VISIT,
+  nextVisitDate,
+  nextVisitInput,
+  type NextVisitValue,
+} from '../maintenance/maintenance-ui';
 import { FlashService } from '../shell/flash.service';
 import { OrderTags, StatusBadge, team, tenantToday } from './order-ui';
 import {
@@ -101,6 +109,7 @@ const RESULT_MAX = 4000;
     OrderTags,
     StatusBadge,
     ScheduleFields,
+    NextVisitField,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './work-order.page.html',
@@ -338,6 +347,9 @@ export class WorkOrderPage {
   protected readonly scheduleErrs = signal<ScheduleErrors>({});
   protected readonly option = signal<'ahora' | 'otro'>('ahora');
   protected readonly marked = signal<string[]>([]);
+  /** «¿Cuándo conviene volver?» al finalizar (Hito 4). */
+  protected readonly nextVisit = signal<NextVisitValue>(NO_NEXT_VISIT);
+  protected readonly nextVisitError = signal<string | null>(null);
   protected readonly saving = signal(false);
   protected readonly dialogNetwork = signal(false);
   protected readonly dialogMessage = signal<string | null>(null);
@@ -510,6 +522,8 @@ export class WorkOrderPage {
     this.dialogMessage.set(null);
     this.option.set(keep?.option ?? 'ahora');
     this.marked.set(keep?.marked ?? []);
+    if (!keep) this.nextVisit.set(NO_NEXT_VISIT);
+    this.nextVisitError.set(null);
     this.text.set(keep?.text ?? (kind === 'finalizar' ? (o.resultSummary ?? '') : ''));
     if (keep?.schedule) this.schedule.set(keep.schedule);
     else if (kind === 'agendar') {
@@ -613,6 +627,10 @@ export class WorkOrderPage {
         this.textError.set('Marcá los pasos obligatorios que se hicieron.');
         return;
       }
+      if (this.nextVisit().choice === 'otra' && !this.nextVisit().date) {
+        this.nextVisitError.set('Elegí la fecha o quitá la sugerencia.');
+        return;
+      }
     }
 
     this.saving.set(true);
@@ -669,8 +687,10 @@ export class WorkOrderPage {
           await firstValueFrom(
             this.http.put(`${API}/work-orders/${o.id}/report`, { resultSummary: text }),
           );
-          updated = await this.transition(o, 'COMPLETED');
-          message = 'Orden finalizada. Ya está en el historial del equipo.';
+          const next = o.equipment ? nextVisitInput(this.nextVisit()) : null;
+          updated = await this.transition(o, 'COMPLETED', undefined, next ?? undefined);
+          const due = next ? nextVisitDate(this.nextVisit(), this.today()) : '';
+          message = `Orden finalizada. Ya está en el historial del equipo.${due ? ` Mantenimiento sugerido para el ${planDate(due, this.today())}.` : ''}`;
           break;
         }
       }
@@ -684,12 +704,18 @@ export class WorkOrderPage {
     }
   }
 
-  private transition(o: WorkOrder, to: WorkOrderStatus, reason?: string): Promise<WorkOrder> {
+  private transition(
+    o: WorkOrder,
+    to: WorkOrderStatus,
+    reason?: string,
+    nextMaintenance?: NextMaintenanceInput,
+  ): Promise<WorkOrder> {
     return firstValueFrom(
       this.http.post<WorkOrder>(`${API}/work-orders/${o.id}/transitions`, {
         version: o.version,
         to,
         ...(reason ? { reason } : {}),
+        ...(nextMaintenance ? { nextMaintenance } : {}),
       }),
     );
   }
@@ -744,6 +770,11 @@ export class WorkOrderPage {
     }
     if (fields['assigneeId']) {
       this.scheduleErrs.set({ assignee: 'Esa persona ya no puede recibir visitas. Elegí otra.' });
+      return;
+    }
+    const next = Object.keys(fields).find((k) => k.startsWith('nextMaintenance'));
+    if (next) {
+      this.nextVisitError.set(fields[next]?.[0] ?? 'Revisá la fecha sugerida.');
       return;
     }
     if (fields['reason'] || fields['resultSummary']) {

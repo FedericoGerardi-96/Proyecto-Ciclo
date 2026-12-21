@@ -1,6 +1,13 @@
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
-import { type BusinessTestBed, button, setUpBusiness, type } from '../business/test-helpers';
+import {
+  type BusinessTestBed,
+  button,
+  choose,
+  setUpBusiness,
+  type,
+} from '../business/test-helpers';
+import { FlashService } from '../shell/flash.service';
 import { MEMBERS, NOW, order, page } from './test-data';
 import { WorkOrderPage } from './work-order.page';
 import type { WorkOrder } from './work-orders';
@@ -205,6 +212,53 @@ describe('WorkOrderPage', () => {
     expect(dialog()).toBeNull();
     expect(t.el().textContent).toContain('Finalizada');
     expect(t.el().textContent).toContain('Se cambió el capacitor.');
+  });
+
+  it('al finalizar sugiere el próximo mantenimiento y lo manda con la transición', async () => {
+    await open(inProgress({ resultSummary: 'Limpieza completa.', nextMaintenance: { id: 'p1', dueOn: '2027-01-10' } }));
+    button(t.el(), 'Más').click();
+    await t.settle();
+    button(t.el(), 'Finalizar').click();
+    await t.settle();
+
+    const text = dialog()!.textContent!;
+    expect(text).toContain('¿Cuándo conviene volver a revisarlo?');
+    expect(text).toContain('Ya tiene uno sugerido para el 10 ene 2027. Si elegís una fecha, reemplaza esa.');
+
+    choose(dialog()!, 'Otra fecha');
+    await t.settle();
+    button(dialog()!, 'Finalizar orden').click();
+    await t.settle();
+    expect(dialog()!.textContent).toContain('Elegí la fecha o quitá la sugerencia.');
+
+    const date = dialog()!.querySelector<HTMLInputElement>('input[type="date"]')!;
+    date.value = '2027-03-15';
+    date.dispatchEvent(new Event('change'));
+    await t.settle();
+    button(dialog()!, 'Finalizar orden').click();
+    await t.tick();
+    t.http.expectOne(`${URL}/report`).flush({});
+    await t.tick();
+    const done = t.http.expectOne(`${URL}/transitions`);
+    expect(done.request.body).toEqual({
+      version: 4,
+      to: 'COMPLETED',
+      nextMaintenance: { dueOn: '2027-03-15' },
+    });
+    done.flush(inProgress({ status: 'COMPLETED', allowedTransitions: [] }));
+    await t.settle();
+
+    expect(TestBed.inject(FlashService).message()).toBe(
+      'Orden finalizada. Ya está en el historial del equipo. Mantenimiento sugerido para el 15 mar 2027.',
+    );
+  });
+
+  it('marca la orden que salió de un mantenimiento', async () => {
+    await open(inProgress({ fromMaintenancePlan: { id: 'p1', dueOn: '2026-12-10' } }));
+    const chip = [...t.el().querySelectorAll<HTMLAnchorElement>('a')].find((a) =>
+      a.textContent!.includes('Desde mantenimiento'),
+    );
+    expect(chip?.getAttribute('href')).toBe('/climasur/equipos/e1');
   });
 
   it('con ?accion=agendar abre el diálogo al entrar y lo saca de la URL', async () => {
