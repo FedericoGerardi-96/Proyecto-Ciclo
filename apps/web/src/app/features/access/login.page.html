@@ -51,6 +51,15 @@
         </div>
       }
 
+      @if (passwordChanged()) {
+        <div role="status" class="flex flex-col gap-0.5 rounded-[10px] border border-info-line bg-info-bg px-4 py-3.5">
+          <span class="text-[15px] font-semibold text-info">Cambiaste tu contraseña</span>
+          <span class="text-sm leading-5 text-ink-soft">
+            Cerramos las sesiones que tenías abiertas. Ingresá con la contraseña nueva.
+          </span>
+        </div>
+      }
+
       @if (locked()) {
         <div id="login-error" role="alert" class="flex gap-3 rounded-[10px] border border-warning-line bg-warning-bg px-4 py-3.5">
           <svg class="mt-px flex-none" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#7A4A00" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 6v6l4 2" /></svg>
@@ -132,6 +141,12 @@
           @if (fieldInvalid('password')) {
             <p id="login-pass-err" class="m-0 text-sm leading-5 font-medium text-danger">Ingresá tu contraseña.</p>
           }
+          <a
+            routerLink="/recuperar"
+            [state]="{ email: form.controls.email.value }"
+            class="focus-ring self-start py-1 text-[15px] font-semibold text-ink underline"
+            >Olvidé mi contraseña</a
+          >
         </div>
       </div>
 

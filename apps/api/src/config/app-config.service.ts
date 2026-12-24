@@ -38,6 +38,15 @@ export class AppConfig {
     return this.config.get('TRUST_PROXY_HOPS', { infer: true });
   }
 
+  /** Dirección pública de la web, sin barra final. En producción es obligatoria. */
+  get webUrl(): string {
+    return this.config.get('WEB_URL', { infer: true }) ?? 'http://localhost:4200';
+  }
+
+  get mailOutboxFile(): string | undefined {
+    return this.config.get('MAIL_OUTBOX_FILE', { infer: true });
+  }
+
   get authRateLimitPerMinute(): number {
     return this.config.get('AUTH_RATE_LIMIT_PER_MINUTE', { infer: true });
   }

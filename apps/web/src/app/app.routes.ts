@@ -3,7 +3,7 @@ import { authGuard, guestGuard } from './core/auth/auth.guards';
 import { MANAGERS, ROUTE_FOCUS, ROUTE_ROLES } from './features/shell/navigation';
 
 /**
- * `login`, `registro` e `invitacion` son slugs reservados en la API, así que
+ * `login`, `registro`, `recuperar`, `contrasena` e `invitacion` son slugs reservados en la API, así que
  * nunca chocan con la ruta de una empresa (`/:slug`).
  */
 export const routes: Routes = [
@@ -18,6 +18,20 @@ export const routes: Routes = [
     canActivate: [guestGuard],
     title: 'Registrar mi empresa · Ciclo',
     loadComponent: () => import('./features/access/register.page').then((m) => m.RegisterPage),
+  },
+  {
+    path: 'recuperar',
+    canActivate: [guestGuard],
+    title: 'Recuperar contraseña · Ciclo',
+    loadComponent: () =>
+      import('./features/access/forgot-password.page').then((m) => m.ForgotPasswordPage),
+  },
+  {
+    // Pública: el enlace del email sirve con o sin sesión (ADR-007). El token va en el fragmento.
+    path: 'contrasena',
+    title: 'Contraseña nueva · Ciclo',
+    loadComponent: () =>
+      import('./features/access/reset-password.page').then((m) => m.ResetPasswordPage),
   },
   {
     // Pública: sirve con o sin sesión (ADR-006). El token va en el fragmento.

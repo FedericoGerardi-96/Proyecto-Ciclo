@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
+import { OUTBOX_FILE } from './e2e/outbox';
 
 /**
  * Pruebas de interfaz de punta a punta (`pnpm test:ui`, requiere `pnpm db:up`).
@@ -50,6 +51,9 @@ export default defineConfig({
         DATABASE_MIGRATION_URL: 'postgresql://ciclo:ciclo_dev@localhost:5432/ciclo_e2e_test',
         CORS_ORIGINS: WEB_URL,
         LOG_FORMAT: 'pretty',
+        WEB_URL,
+        // Los emails simulados quedan acá para que las pruebas lean el enlace.
+        MAIL_OUTBOX_FILE: OUTBOX_FILE,
         AUTH_RATE_LIMIT_PER_MINUTE: '1000',
       },
     },
