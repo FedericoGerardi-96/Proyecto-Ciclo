@@ -116,6 +116,13 @@ describe('LoginPage', () => {
     expect(router.navigateByUrl).toHaveBeenCalledWith('/');
   });
 
+  it('avisa que la contraseña se cambió y ofrece recuperarla', async () => {
+    fixture.componentRef.setInput('motivo', 'contrasena');
+    await fixture.whenStable();
+    expect(el.querySelector('[role="status"]')!.textContent).toContain('Cambiaste tu contraseña');
+    expect(el.querySelector('a[href="/recuperar"]')!.textContent).toContain('Olvidé mi contraseña');
+  });
+
   it('avisa cuando la sesión venció', async () => {
     fixture.componentRef.setInput('motivo', 'vencida');
     await fixture.whenStable();

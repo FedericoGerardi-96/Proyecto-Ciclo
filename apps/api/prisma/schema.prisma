@@ -164,8 +164,9 @@ model User {
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  memberships TenantMembership[]
-  sessions    Session[]
+  memberships    TenantMembership[]
+  sessions       Session[]
+  passwordResets PasswordReset[]
 
   @@map("users")
 }
@@ -189,6 +190,21 @@ model Session {
   @@index([userId])
   @@index([expiresAt])
   @@map("sessions")
+}
+
+/// Enlace para recuperar la contraseña (ADR-007). Un solo uso, vence en una hora: al usarse se borra.
+model PasswordReset {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  /// SHA-256 del token del enlace (32 bytes). El token solo viaja en el email.
+  tokenHash Bytes    @unique @map("token_hash")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("password_resets")
 }
 
 /// Empresa cliente de la plataforma (tenant).

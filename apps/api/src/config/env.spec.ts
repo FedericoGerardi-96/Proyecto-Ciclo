@@ -46,6 +46,22 @@ describe('validateEnv', () => {
     ).toThrow(/CORS_ORIGINS/);
   });
 
+  it('en producción exige WEB_URL y rechaza guardar los emails en un archivo', () => {
+    const production = { ...base, NODE_ENV: 'production' };
+    expect(() => validateEnv(production)).toThrow(/WEB_URL/);
+    expect(() =>
+      validateEnv({
+        ...production,
+        WEB_URL: 'https://app.ciclo.example',
+        MAIL_OUTBOX_FILE: '/tmp/emails',
+      }),
+    ).toThrow(/MAIL_OUTBOX_FILE/);
+    expect(
+      validateEnv({ ...production, WEB_URL: 'https://app.ciclo.example/' })
+        .WEB_URL,
+    ).toBe('https://app.ciclo.example');
+  });
+
   it('no incluye valores de variables en el mensaje de error', () => {
     try {
       validateEnv({ DATABASE_URL: 'mysql://user:super-secreto@host/db' });

@@ -62,6 +62,17 @@ export class SessionService {
     return accepted;
   }
 
+  /** Pide el enlace para recuperar la contraseña (ADR-007). La API responde igual exista o no la cuenta. */
+  async requestPasswordReset(email: string): Promise<void> {
+    await firstValueFrom(this.http.post<void>(`${API}/auth/password/forgot`, { email }));
+  }
+
+  /** Cambia la contraseña con el enlace. La API cierra todas las sesiones, también la de este navegador. */
+  async resetPassword(token: string, password: string): Promise<void> {
+    await firstValueFrom(this.http.post<void>(`${API}/auth/password/reset`, { token, password }));
+    this.state.set(null);
+  }
+
   /** Vuelve a consultar `/me` (p. ej. después de cambiar el nombre o el color de la empresa). */
   async refresh(): Promise<void> {
     this.state.set(await firstValueFrom(this.http.get<Me>(`${API}/me`)));

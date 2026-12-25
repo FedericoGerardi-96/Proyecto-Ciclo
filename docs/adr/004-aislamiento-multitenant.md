@@ -48,7 +48,7 @@ Al iniciar, la API verifica su rol y **no arranca** si es superusuario, tiene `B
 | `tenants` | empresa activa o con membresía del usuario | insertar/actualizar solo la empresa activa; sin `DELETE` |
 | `tenant_settings` | empresa activa o con membresía del usuario (el selector muestra la marca de cada empresa) | empresa activa |
 | `tenant_memberships` | de la empresa activa o propias del usuario | solo de la empresa activa |
-| `users`, `sessions` | sin RLS: el login busca por email y la sesión por hash antes de conocer usuario o empresa. Protegidas por la capa 1. | |
+| `users`, `sessions`, `password_resets` | sin RLS: el login busca por email y la sesión por hash antes de conocer usuario o empresa. Protegidas por la capa 1. | |
 
 **Alcance de la protección.** RLS frena errores de la aplicación (una consulta que olvida filtrar o un `id` de otra empresa); no frena a un atacante que ejecute SQL arbitrario con el rol de la API, porque podría fijar el contexto. Por eso es una segunda barrera, no un reemplazo de la capa 1.
 

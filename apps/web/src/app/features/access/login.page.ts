@@ -22,7 +22,7 @@ export class LoginPage {
   private readonly session = inject(SessionService);
   private readonly router = inject(Router);
 
-  /** `?motivo=vencida`: la sesión se cerró por inactividad. */
+  /** `?motivo=vencida`: la sesión se cerró por inactividad. `?motivo=contrasena`: recién la cambió. */
   readonly motivo = input<string>();
 
   protected readonly form = inject(NonNullableFormBuilder).group({
@@ -43,6 +43,9 @@ export class LoginPage {
     return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
   });
   protected readonly expired = computed(() => this.motivo() === 'vencida' && !this.error() && !this.locked());
+  protected readonly passwordChanged = computed(
+    () => this.motivo() === 'contrasena' && !this.error() && !this.locked(),
+  );
   /** Id del mensaje que describe a los campos, para lectores de pantalla. */
   protected readonly describedBy = computed(() => (this.error() || this.locked() ? 'login-error' : null));
 

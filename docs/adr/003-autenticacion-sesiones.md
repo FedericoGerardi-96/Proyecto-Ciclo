@@ -27,7 +27,7 @@ Opción 3. Implementación vigente:
 | Autorización | `SessionAuthGuard` global, deny-by-default; las rutas abiertas se marcan con `@Public()`. |
 
 ## Pendiente (no implementado todavía)
-- Recuperación de contraseña por email con token de un solo uso (requiere proveedor de email; en desarrollo, salida a consola rotulada como simulación).
+- Proveedor de email para la recuperación de contraseña: el flujo está hecho (ADR-007) y en desarrollo el email se simula en la consola.
 - Verificación de email al registrarse.
 - "Cerrar todas mis sesiones" y limpieza programada de sesiones vencidas (no depender de cron en hosting gratuito).
 - Store compartido para el rate limiting si la API escala a varias instancias.

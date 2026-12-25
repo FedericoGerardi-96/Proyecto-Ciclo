@@ -59,6 +59,26 @@ export class RegisterDto {
   password: string;
 }
 
+export class ForgotPasswordDto {
+  @ApiProperty({ example: 'laura@climasur.com.ar' })
+  @Transform(trimLower)
+  @IsEmail()
+  @MaxLength(254)
+  email: string;
+}
+
+export class ResetPasswordDto {
+  @ApiProperty({ description: 'Token del enlace que llegó por email' })
+  @IsString()
+  @MaxLength(100)
+  token: string;
+
+  @ApiProperty({ minLength: PASSWORD_MIN, maxLength: PASSWORD_MAX, format: 'password' })
+  @IsString()
+  @Length(PASSWORD_MIN, PASSWORD_MAX)
+  password: string;
+}
+
 export class LoginDto {
   @ApiProperty({ example: 'laura@climasur.com.ar' })
   @Transform(trimLower)
