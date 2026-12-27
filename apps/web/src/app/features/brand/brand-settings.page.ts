@@ -6,6 +6,7 @@ import { firstValueFrom, map } from 'rxjs';
 import { API, apiFieldErrors, type CurrentTenant, type UpdateTenantSettings } from '../../core/api/api';
 import { SessionService } from '../../core/auth/session.service';
 import { TenantContextService } from '../../core/tenant/tenant-context.service';
+import { TenantLogoService } from '../../core/tenant/tenant-logo.service';
 import {
   brandInkColor,
   contrastRatio,
@@ -15,6 +16,7 @@ import {
 } from '../../core/theme/brand-color';
 import { initials } from '../../core/theme/theme.service';
 import { Icon, type IconName } from '../../shared/ui/icon';
+import { LogoSettings } from './logo-settings';
 
 /** Mismo formato que valida la API para el teléfono de contacto. */
 const PHONE_PATTERN = /^[0-9+()\-\s]{6,40}$/;
@@ -54,7 +56,7 @@ function check(label: string, detail: string, ratio: number): ContrastCheck {
  */
 @Component({
   selector: 'ciclo-brand-settings-page',
-  imports: [ReactiveFormsModule, Icon],
+  imports: [ReactiveFormsModule, Icon, LogoSettings],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './brand-settings.page.html',
   host: { class: 'flex flex-col gap-5 lg:gap-7' },
@@ -76,6 +78,7 @@ export class BrandSettingsPage {
     initialValue: this.form.getRawValue(),
   });
 
+  protected readonly logoUrl = inject(TenantLogoService).url;
   protected readonly submitted = signal(false);
   protected readonly saveState = signal<SaveState>('idle');
   protected readonly saving = computed(() => this.saveState() === 'saving');

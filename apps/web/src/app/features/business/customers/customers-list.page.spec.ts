@@ -23,6 +23,7 @@ const tenant: CurrentTenant = {
     primaryContrastColor: '#FFFFFF',
     contactEmail: null,
     contactPhone: null,
+    logoVersion: null,
   },
 };
 

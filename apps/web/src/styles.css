@@ -19,6 +19,12 @@
   --brand-ink: #252b33;
 }
 
+/*
+ * Pantalla muy baja: celular acostado, teclado abierto o zoom de 200 % o más.
+ * Las barras fijas pasan a moverse con la página para no tapar el contenido.
+ */
+@custom-variant short (@media (max-height: 30rem));
+
 @theme inline {
   --color-primary: var(--brand);
   --color-primary-contrast: var(--brand-contrast);
@@ -198,7 +204,7 @@
 @layer components {
   .mobile-nav {
     display: flex;
-    min-width: 4rem;
+    min-width: 3.5rem;
     min-height: 3.25rem;
     flex-direction: column;
     align-items: center;

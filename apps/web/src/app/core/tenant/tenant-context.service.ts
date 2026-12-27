@@ -3,6 +3,7 @@ import { Injectable, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { API, type CurrentTenant } from '../api/api';
 import { ThemeService } from '../theme/theme.service';
+import { TenantLogoService } from './tenant-logo.service';
 
 /** Rutas de la API que no operan dentro de una empresa. */
 const GLOBAL_ROUTES = [`${API}/auth/`, `${API}/me`, `${API}/health/`, `${API}/invitations/`];
@@ -16,6 +17,7 @@ const GLOBAL_ROUTES = [`${API}/auth/`, `${API}/me`, `${API}/health/`, `${API}/in
 export class TenantContextService {
   private readonly http = inject(HttpClient);
   private readonly theme = inject(ThemeService);
+  private readonly logo = inject(TenantLogoService);
 
   private readonly slugState = signal<string | null>(null);
   private readonly tenantState = signal<CurrentTenant | null>(null);
@@ -28,8 +30,7 @@ export class TenantContextService {
     this.slugState.set(slug);
     try {
       const tenant = await firstValueFrom(this.http.get<CurrentTenant>(`${API}/tenants/current`));
-      this.tenantState.set(tenant);
-      this.theme.apply(tenant.settings.primaryColor, tenant.settings.primaryContrastColor);
+      this.applyTenant(tenant);
       return tenant;
     } catch (error) {
       this.leave();
@@ -40,8 +41,14 @@ export class TenantContextService {
   /** Datos actualizados de la empresa activa (p. ej. tras guardar la marca). */
   replace(tenant: CurrentTenant): void {
     if (tenant.slug !== this.slugState()) return;
+    this.applyTenant(tenant);
+  }
+
+  private applyTenant(tenant: CurrentTenant): void {
     this.tenantState.set(tenant);
     this.theme.apply(tenant.settings.primaryColor, tenant.settings.primaryContrastColor);
+    // El logo llega después: la pantalla no lo espera.
+    void this.logo.show(tenant.slug, tenant.settings.logoVersion);
   }
 
   /** Sale de la empresa: vuelve la marca neutra de Ciclo. */
@@ -49,6 +56,7 @@ export class TenantContextService {
     this.slugState.set(null);
     this.tenantState.set(null);
     this.theme.reset();
+    this.logo.clear();
   }
 }
 

@@ -2,7 +2,7 @@
 
 SaaS multi-tenant y de marca blanca para pequeñas empresas que instalan, reparan y mantienen equipos (inicialmente climatización).
 
-> Estado: hitos [1](docs/plan/hito-1-fundaciones.md), [2](docs/plan/hito-2-clientes-sedes-equipos.md), [3](docs/plan/hito-3-ordenes-y-tecnicos.md) y [4](docs/plan/hito-4-mantenimiento-y-dashboard.md) cerrados. Para completar el MVP faltan el proveedor de email de la [recuperación de contraseña](docs/plan/recuperar-contrasena.md) y publicar la demo.
+> Estado: hitos [1](docs/plan/hito-1-fundaciones.md), [2](docs/plan/hito-2-clientes-sedes-equipos.md), [3](docs/plan/hito-3-ordenes-y-tecnicos.md) y [4](docs/plan/hito-4-mantenimiento-y-dashboard.md) cerrados. Para completar el MVP faltan el proveedor de email de la [recuperación de contraseña](docs/plan/recuperar-contrasena.md) y publicar la demo. Lo último: [logo de cada empresa y accesibilidad](docs/plan/logo-y-accesibilidad.md).
 > La fuente de verdad del producto es [`CICLO_ESPECIFICACION_MAESTRA.md`](CICLO_ESPECIFICACION_MAESTRA.md).
 
 ## Estructura
@@ -59,7 +59,7 @@ Rutas: `/login`, `/registro` (alta de empresa), `/recuperar` y `/contrasena#<tok
 | `pnpm test` | Tests unitarios de todas las apps |
 | `pnpm test:e2e` | E2E del pipeline HTTP de la API (sin base de datos) |
 | `pnpm test:int` | Integración de la API contra PostgreSQL real (requiere `pnpm db:up`; usa la base `ciclo_test`, que crea y migra sola) |
-| `pnpm test:ui` | Pruebas de interfaz con Playwright: el flujo completo de una orden (oficina → técnico en el celular → historial del equipo), la invitación de un técnico, la recuperación de la contraseña y una revisión automática de accesibilidad (WCAG 2.1 AA, axe). Requiere `pnpm db:up` y Chrome instalado; levanta su propia API (puerto 3100) y su propia web (puerto 4300) contra la base `ciclo_e2e_test`, que vuelve a sembrar con la demo en cada corrida, así no toca tu base de desarrollo |
+| `pnpm test:ui` | Pruebas de interfaz con Playwright: el flujo completo de una orden (oficina → técnico en el celular → historial del equipo), la invitación de un técnico, la recuperación de la contraseña, el logo, el zoom al 200 % y al 400 %, y una revisión automática de accesibilidad (WCAG 2.1 AA, axe). Requiere `pnpm db:up` y Chrome instalado; levanta su propia API (puerto 3100) y su propia web (puerto 4300) contra la base `ciclo_e2e_test`, que vuelve a sembrar con la demo en cada corrida, así no toca tu base de desarrollo |
 | `pnpm build` | Build de producción de todas las apps |
 
 GitHub Actions corre lo mismo en cada PR y en `main` (`.github/workflows/ci.yml`): un job con typecheck, lint, tests unitarios, e2e y build, otro con los tests de integración contra un PostgreSQL de servicio y otro con las pruebas de interfaz (Playwright, con el Chrome del runner; si fallan, el reporte queda como artefacto del job).
@@ -69,6 +69,7 @@ GitHub Actions corre lo mismo en cada PR y en `main` (`.github/workflows/ci.yml`
 - Rutas bajo `/api/v1`. Health: `GET /api/v1/health/live` y `GET /api/v1/health/ready`.
 - Autenticación por cookie de sesión (ADR-003): `POST /auth/register`, `POST /auth/login`, `POST /auth/logout`, `GET /me`. Recuperar la contraseña (ADR-007): `POST /auth/password/forgot` y `POST /auth/password/reset`. Toda ruta exige sesión salvo las marcadas como públicas.
 - Empresa activa (ADR-004): las rutas de negocio exigen el header `X-Tenant: <slug>` y una membresía activa en esa empresa. Ej.: `GET /tenants/current`, `PATCH /tenants/current/settings`, `GET /tenants/current/members`, `PATCH /tenants/current/members/:id` (quitar o devolver el acceso).
+- Logo de la empresa (ADR-008): `GET|PUT|DELETE /tenants/current/logo`. La imagen (PNG o JPEG, hasta 512 KB y 1024 px de lado) va tal cual en el cuerpo del `PUT`, solo propietario; `settings.logoVersion` cambia con cada imagen y es `null` si no hay.
 - Invitaciones (ADR-006): `GET|POST /tenants/current/invitations`, `POST /tenants/current/invitations/:id/link` (enlace nuevo) y `DELETE /tenants/current/invitations/:id`; el enlace se acepta con las rutas públicas `POST /invitations/preview` y `POST /invitations/accept` (token en el body, con el límite de intentos del login).
 - Clientes, sedes y equipos (propietario y coordinador): `/customers`, `/customers/:id/sites`, `/sites/:id` y `/equipment`. Los listados son paginados (`?page=&pageSize=`, máximo 100) y aceptan `?search=`, que no distingue mayúsculas ni acentos. El listado de clientes incluye `siteCount` y `localities` (localidades de sus sedes).
 - Ediciones con `PATCH` parcial: un campo ausente no cambia, `null` borra un dato opcional.

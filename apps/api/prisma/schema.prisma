@@ -220,6 +220,7 @@ model Tenant {
   updatedAt DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   settings            TenantSettings?
+  logo                TenantLogo?
   memberships         TenantMembership[]
   customers           Customer[]
   customerSites       CustomerSite[]
@@ -238,6 +239,7 @@ model TenantSettings {
   tenantId      String   @id @map("tenant_id") @db.Uuid
   /// Color en formato #RRGGBB (CHECK en la migración). El contraste se valida en la API.
   primaryColor  String   @default("#0F766E") @map("primary_color") @db.Char(7)
+  /// SHA-256 (hex) del logo vigente; null = sin logo. La imagen está en TenantLogo (ADR-008).
   logoObjectKey String?  @map("logo_object_key") @db.VarChar(255)
   contactEmail  String?  @map("contact_email") @db.VarChar(254)
   contactPhone  String?  @map("contact_phone") @db.VarChar(40)
@@ -246,6 +248,20 @@ model TenantSettings {
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
   @@map("tenant_settings")
+}
+
+/// Imagen del logo (ADR-008). Aparte de TenantSettings para no traerla en cada lectura de la marca.
+model TenantLogo {
+  tenantId    String   @id @map("tenant_id") @db.Uuid
+  /// Hasta 512 KB (CHECK en la migración).
+  content     Bytes
+  /// image/png o image/jpeg (CHECK en la migración), según el contenido y no según lo que diga el cliente.
+  contentType String   @map("content_type") @db.VarChar(20)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@map("tenant_logos")
 }
 
 /// Invitación de una persona a sumarse a la empresa (ADR-006). Un solo uso, vence a los 7 días.

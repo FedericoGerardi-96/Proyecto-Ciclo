@@ -2,13 +2,24 @@
   @switch (state()) {
     @case ('ready') {
       @let t = tenant()!;
+      <a
+        href="#contenido"
+        class="btn btn-secondary focus-ring absolute top-2 left-2 z-50 -translate-y-20 focus:translate-y-0"
+        (click)="skipToContent($event)"
+        >Ir al contenido</a
+      >
+      <p role="status" class="sr-only">{{ arrived() }}</p>
       <header class="relative z-10 flex h-14 flex-none items-center justify-between gap-4 border-b border-line bg-surface px-4 lg:h-16 lg:px-6">
         <a [routerLink]="['/', t.slug]" class="focus-ring flex min-w-0 items-center gap-3 rounded-lg text-ink no-underline">
-          <span
-            aria-hidden="true"
-            class="flex size-8 flex-none items-center justify-center rounded-lg bg-primary text-sm font-bold text-primary-contrast lg:size-9"
-            >{{ initials() }}</span
-          >
+          @if (logoUrl(); as url) {
+            <img [src]="url" alt="" class="h-8 w-auto max-w-28 flex-none object-contain lg:h-9 lg:max-w-36" />
+          } @else {
+            <span
+              aria-hidden="true"
+              class="flex size-8 flex-none items-center justify-center rounded-lg bg-primary text-sm font-bold text-primary-contrast lg:size-9"
+              >{{ initials() }}</span
+            >
+          }
           <span class="truncate text-base font-semibold lg:text-[17px]">{{ t.name }}</span>
         </a>
 
@@ -79,7 +90,7 @@
           <span class="px-3 text-xs text-muted">Funciona con <strong class="font-bold text-ink-soft">ciclo</strong></span>
         </nav>
 
-        <main class="min-w-0 flex-1 px-4 pt-5 pb-6 lg:px-12 lg:pt-10 lg:pb-14">
+        <main #main id="contenido" tabindex="-1" class="min-w-0 flex-1 px-4 pt-5 pb-6 outline-none lg:px-12 lg:pt-10 lg:pb-14">
           <div class="flex max-w-[1040px] flex-col gap-5 lg:gap-7">
             @if (allowed()) {
               @if (flash.message(); as message) {
@@ -115,7 +126,7 @@
 
       <!-- Navegación inferior (celular) -->
       @if (!focus()) {
-      <nav aria-label="Secciones" class="sticky bottom-0 flex-none border-t border-line bg-surface px-2 pt-1.5 pb-2.5 lg:hidden">
+      <nav aria-label="Secciones" class="sticky bottom-0 flex-none short:static border-t border-line bg-surface px-2 pt-1.5 pb-2.5 lg:hidden">
         <ul class="m-0 flex list-none justify-around p-0">
           @for (item of mobileNav(); track item.path) {
             <li class="flex flex-1 justify-center">

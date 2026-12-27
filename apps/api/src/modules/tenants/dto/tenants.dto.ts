@@ -50,6 +50,12 @@ export class TenantSettingsResponse {
   primaryContrastColor: string;
   @ApiProperty({ nullable: true, type: String }) contactEmail: string | null;
   @ApiProperty({ nullable: true, type: String }) contactPhone: string | null;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description: 'Versión del logo (cambia con cada imagen) o null si no hay. La imagen: GET /tenants/current/logo',
+  })
+  logoVersion: string | null;
 }
 
 export class CurrentTenantResponse {
