@@ -12,13 +12,14 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { Title } from '@angular/platform-browser';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { type ActivatedRouteSnapshot, NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter, map, startWith } from 'rxjs';
 import { apiErrorCode, type Role, ROLE_LABEL } from '../../core/api/api';
 import { SessionService } from '../../core/auth/session.service';
+import { PageTitleStrategy } from '../../core/tenant/page-title.strategy';
 import { TenantContextService } from '../../core/tenant/tenant-context.service';
+import { TenantLogoService } from '../../core/tenant/tenant-logo.service';
 import { initials } from '../../core/theme/theme.service';
 import { CicloLogo } from '../../shared/ui/ciclo-logo';
 import { Icon } from '../../shared/ui/icon';
@@ -26,6 +27,10 @@ import { FlashService } from './flash.service';
 import { MANAGERS, navFor, ROUTE_FOCUS, ROUTE_ROLES } from './navigation';
 
 type ShellState = 'loading' | 'ready' | 'not-found' | 'suspended' | 'error';
+
+function pathOf(url: string): string {
+  return url.split(/[?#]/)[0]!;
+}
 
 /**
  * Espacio de trabajo de una empresa (`/:slug`), diseño «Estructura e inicio»:
@@ -50,7 +55,7 @@ export class TenantShellPage {
   private readonly session = inject(SessionService);
   private readonly context = inject(TenantContextService);
   private readonly router = inject(Router);
-  private readonly title = inject(Title);
+  private readonly pageTitle = inject(PageTitleStrategy);
   protected readonly flash = inject(FlashService);
 
   readonly slug = input.required<string>();
@@ -58,9 +63,16 @@ export class TenantShellPage {
   private readonly userMenu = viewChild<ElementRef<HTMLElement>>('userMenu');
   private readonly userMenuButton = viewChild<ElementRef<HTMLButtonElement>>('userMenuButton');
 
+  private readonly main = viewChild<ElementRef<HTMLElement>>('main');
+
   protected readonly state = signal<ShellState>('loading');
   protected readonly menuOpen = signal(false);
+  /** Pantalla a la que se acaba de llegar, para lectores de pantalla. */
+  protected readonly arrived = computed(() => (this.moved() ? this.pageTitle.section() : ''));
+  /** Al entrar no se avisa: el navegador ya lee el título. */
+  private readonly moved = signal(false);
   protected readonly tenant = this.context.tenant;
+  protected readonly logoUrl = inject(TenantLogoService).url;
   protected readonly me = this.session.me;
   protected readonly initials = computed(() => initials(this.tenant()?.name ?? ''));
   protected readonly userInitials = computed(() => initials(this.me()?.user.displayName ?? ''));
@@ -109,6 +121,25 @@ export class TenantShellPage {
       untracked(() => void this.enter(slug));
     });
     inject(DestroyRef).onDestroy(() => this.context.leave());
+
+    // Cambiar de pantalla no recarga la página: sin esto, el foco se pierde y
+    // un lector de pantalla no se entera. Filtrar o cambiar de pestaña (solo
+    // cambian los parámetros) no mueve el foco.
+    let path = pathOf(this.router.url);
+    this.router.events
+      .pipe(
+        filter((event) => event instanceof NavigationEnd),
+        takeUntilDestroyed(),
+      )
+      .subscribe((event) => {
+        const next = pathOf(event.urlAfterRedirects);
+        if (next === path) return;
+        path = next;
+        this.moved.set(true);
+        // La pantalla nueva pudo haber puesto el foco en un campo propio.
+        const main = this.main()?.nativeElement;
+        if (main && !main.contains(document.activeElement)) main.focus({ preventScroll: true });
+      });
   }
 
   /** `data.roles` de la ruta activa más profunda (el estado del router ya está armado al crear el shell). */
@@ -141,8 +172,7 @@ export class TenantShellPage {
       return;
     }
     try {
-      const tenant = await this.context.enter(slug);
-      this.title.setTitle(`${tenant.name} · Ciclo`);
+      await this.context.enter(slug);
       this.state.set('ready');
     } catch (error) {
       const code = apiErrorCode(error);
@@ -151,6 +181,11 @@ export class TenantShellPage {
       else if (error instanceof HttpErrorResponse && error.status === 401) return; // lo maneja el interceptor
       else this.state.set('error');
     }
+  }
+
+  protected skipToContent(event: Event): void {
+    event.preventDefault();
+    this.main()?.nativeElement.focus();
   }
 
   protected retry(): void {

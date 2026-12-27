@@ -34,13 +34,18 @@ export class TenantsService {
           name: true,
           slug: true,
           timezone: true,
-          settings: { select: { primaryColor: true, contactEmail: true, contactPhone: true } },
+          settings: { select: { primaryColor: true, contactEmail: true, contactPhone: true, logoObjectKey: true } },
         },
       }),
     );
 
     // Toda empresa se crea con settings (registro atómico); si faltara, es una inconsistencia.
-    const settings = tenant.settings ?? { primaryColor: DEFAULT_PRIMARY_COLOR, contactEmail: null, contactPhone: null };
+    const { logoObjectKey, ...settings } = tenant.settings ?? {
+      primaryColor: DEFAULT_PRIMARY_COLOR,
+      contactEmail: null,
+      contactPhone: null,
+      logoObjectKey: null,
+    };
 
     return {
       id: tenant.id,
@@ -48,7 +53,11 @@ export class TenantsService {
       slug: tenant.slug,
       timezone: tenant.timezone,
       role: ctx.role,
-      settings: { ...settings, primaryContrastColor: contrastTextColor(settings.primaryColor) },
+      settings: {
+        ...settings,
+        primaryContrastColor: contrastTextColor(settings.primaryColor),
+        logoVersion: logoObjectKey,
+      },
     };
   }
 

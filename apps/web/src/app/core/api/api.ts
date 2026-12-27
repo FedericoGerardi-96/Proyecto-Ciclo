@@ -35,6 +35,8 @@ export interface CurrentTenant {
     primaryContrastColor: string;
     contactEmail: string | null;
     contactPhone: string | null;
+    /** Cambia con cada imagen; null = sin logo. La imagen: `GET /tenants/current/logo`. */
+    logoVersion: string | null;
   };
 }
 

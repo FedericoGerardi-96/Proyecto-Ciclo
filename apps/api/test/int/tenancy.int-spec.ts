@@ -77,6 +77,7 @@ describe('Contexto de empresa y roles (integración con PostgreSQL)', () => {
           primaryContrastColor: '#FFFFFF',
           contactEmail: null,
           contactPhone: null,
+          logoVersion: null,
         },
       });
     });

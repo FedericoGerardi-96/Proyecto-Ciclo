@@ -32,7 +32,7 @@ describe('TenantContextService', () => {
       slug: 'frionorte',
       timezone: 'America/Argentina/Cordoba',
       role: 'COORDINATOR',
-      settings: { primaryColor: '#B45309', primaryContrastColor: '#FFFFFF', contactEmail: null, contactPhone: null },
+      settings: { primaryColor: '#B45309', primaryContrastColor: '#FFFFFF', contactEmail: null, contactPhone: null, logoVersion: null },
     });
     await entering;
 
@@ -49,7 +49,7 @@ describe('TenantContextService', () => {
       slug: 'climasur',
       timezone: 'America/Argentina/Buenos_Aires',
       role: 'OWNER',
-      settings: { primaryColor: '#0E7490', primaryContrastColor: '#FFFFFF', contactEmail: null, contactPhone: null },
+      settings: { primaryColor: '#0E7490', primaryContrastColor: '#FFFFFF', contactEmail: null, contactPhone: null, logoVersion: null },
     });
     await entering;
 

@@ -23,6 +23,7 @@ export const TEST_TENANT: CurrentTenant = {
     primaryContrastColor: '#FFFFFF',
     contactEmail: null,
     contactPhone: null,
+    logoVersion: null,
   },
 };
 

@@ -16,6 +16,7 @@ const tenant = (settings: Partial<CurrentTenant['settings']> = {}, name = 'Clima
     primaryContrastColor: '#FFFFFF',
     contactEmail: 'contacto@climasur.example',
     contactPhone: null,
+    logoVersion: null,
     ...settings,
   },
 });
@@ -82,7 +83,7 @@ describe('BrandSettingsPage', () => {
     await settle();
     http.expectOne('/api/v1/me').flush({ user: {}, memberships: [] });
 
-    expect(el.querySelector('[role="status"]')!.textContent).toContain('Cambios guardados');
+    expect(el.querySelector('form [role="status"]')!.textContent).toContain('Cambios guardados');
     expect(context.tenant()!.name).toBe('ClimaSur');
     expect(document.documentElement.style.getPropertyValue('--brand')).toBe('#B45309');
   });
@@ -92,7 +93,7 @@ describe('BrandSettingsPage', () => {
     set('color', '#12');
     await submit();
     http.expectNone('/api/v1/tenants/current/settings');
-    expect(el.querySelector('[role="alert"]')!.textContent).toContain('Revisá los 2 campos marcados.');
+    expect(el.querySelector('form [role="alert"]')!.textContent).toContain('Revisá los 2 campos marcados.');
     expect(input('color').getAttribute('aria-invalid')).toBe('true');
   });
 
@@ -107,7 +108,7 @@ describe('BrandSettingsPage', () => {
       );
     await settle();
     expect(input('phone').getAttribute('aria-invalid')).toBe('true');
-    expect(el.querySelector('[role="alert"]')!.textContent).toContain('Revisá el campo marcado.');
+    expect(el.querySelector('form [role="alert"]')!.textContent).toContain('Revisá el campo marcado.');
   });
 
   it('avisa cuando el color es muy claro para enlaces', async () => {
@@ -119,7 +120,7 @@ describe('BrandSettingsPage', () => {
 
   it('descartar vuelve a los datos guardados', async () => {
     set('name', 'Otro nombre');
-    el.querySelector<HTMLButtonElement>('button[type="button"]')!.click();
+    el.querySelector<HTMLButtonElement>('form button[type="button"]')!.click();
     await fixture.whenStable();
     expect(input('name').value).toBe('ClimaSur Servicios');
   });

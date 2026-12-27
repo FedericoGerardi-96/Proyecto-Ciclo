@@ -43,7 +43,7 @@ describe('TenantShellPage', () => {
       slug: 'climasur',
       timezone: 'America/Argentina/Buenos_Aires',
       role,
-      settings: { primaryColor: '#0E7490', primaryContrastColor: '#FFFFFF', contactEmail: null, contactPhone: null },
+      settings: { primaryColor: '#0E7490', primaryContrastColor: '#FFFFFF', contactEmail: null, contactPhone: null, logoVersion: null },
     });
     await navigating;
     await new Promise((resolve) => setTimeout(resolve));

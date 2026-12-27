@@ -17,6 +17,7 @@ const tenant = (role: Role): CurrentTenant => ({
     primaryContrastColor: '#FFFFFF',
     contactEmail: null,
     contactPhone: null,
+    logoVersion: null,
   },
 });
 

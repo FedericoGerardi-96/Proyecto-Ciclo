@@ -8,6 +8,7 @@ import { HttpExceptionFilter } from './common/http-exception.filter.js';
 import { requestIdMiddleware } from './common/request-id.middleware.js';
 import { createValidationPipe } from './common/validation.js';
 import { AppConfig } from './config/app-config.service.js';
+import { LOGO_CONTENT_TYPES, LOGO_MAX_BYTES } from './modules/tenants/logo-image.js';
 import { SESSION_COOKIE_DOC, sessionCookieName } from './modules/auth/session-policy.js';
 
 export const API_PREFIX = 'api';
@@ -33,6 +34,8 @@ export function configureApp(app: NestExpressApplication): void {
   });
   app.disable('x-powered-by');
   app.useBodyParser('json', { limit: '100kb' });
+  // Único cuerpo binario: el logo de la empresa (ADR-008).
+  app.useBodyParser('raw', { type: [...LOGO_CONTENT_TYPES], limit: LOGO_MAX_BYTES });
   // Cookies sin firmar: el token de sesión ya es aleatorio y se valida contra la base.
   app.use(cookieParser());
 
